@@ -31,6 +31,7 @@ import {
   Sun,
   ScrollText,
   Network,
+  Shield,
   type LucideIcon,
 } from "lucide-react";
 
@@ -72,6 +73,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Mind & Faith",
     links: [
+      { href: "/shadayu", label: "SHADAYU", icon: Shield },
       { href: "/affirmations", label: "Affirmations", icon: Sun },
       { href: "/mantras", label: "Mantras & Values", icon: Sparkles },
       { href: "/bible", label: "Bible", icon: BookOpen },

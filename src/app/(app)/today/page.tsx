@@ -6,6 +6,7 @@ import { habitLogs, habits, todos } from "@/db/schema";
 import { todontLogs, todonts } from "@/db/schema-life";
 import { DAILY_CHECKS } from "@/db/seed-data/challenge";
 import { affirmationForDay } from "@/db/seed-data/life";
+import { NIGHTLY_QUESTION, seatForDay } from "@/db/seed-data/shadayu";
 import { dailyProverb } from "@/db/seed-data/proverbs-daily";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_END, DEFAULT_START, loadChallenge, nairobiHour, nairobiToday, phaseInfo, ritualStreak } from "@/lib/challenge";
@@ -66,6 +67,7 @@ export default async function TodayPage() {
 
   const affirmation = affirmationForDay(today);
   const verse = dailyProverb(today);
+  const seat = seatForDay(today);
   const tdState = new Map(tdLogs.map((l) => [l.todontId, l.held]));
   const habitsDone = habitRows.filter((h) => logged.has(h.id)).length;
   const todosDone = todoRows.filter((t) => t.done).length;
@@ -121,6 +123,10 @@ export default async function TodayPage() {
           <p className="text-sm italic leading-relaxed text-neutral-200">&ldquo;{verse.text}&rdquo;</p>
           <p className="mt-0.5 text-xs text-neutral-500">Proverbs {verse.chapter}:{verse.verse} · <Link href="/challenge?tab=proverbs" className="underline">what it teaches</Link></p>
         </blockquote>
+        <Link href={hour >= 17 ? "/shadayu?tab=rite" : "/shadayu?tab=council7"} className="mt-3 block rounded-lg border border-[#D4A548]/30 bg-[#15161C] px-3 py-2.5 hover:bg-[#D4A548]/10">
+          <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9C8F74]">SHADAYU · {seat.name} presides today</span>
+          <span className="mt-0.5 block font-serif text-sm italic text-[#EDE6D6]">&ldquo;{hour >= 17 ? NIGHTLY_QUESTION : seat.question}&rdquo;</span>
+        </Link>
       </Card>
 
       {data && (
