@@ -1,3 +1,5 @@
+import { SlideDeck } from "@/components/Present";
+import { formatDate } from "@/lib/utils";
 import { db } from "@/db";
 import { ActionButton } from "@/components/ActionButton";
 import { addTodoFromText } from "../links/actions";
@@ -260,6 +262,25 @@ export default async function LessonsPage({
             <h2 className="font-semibold text-neutral-100">My lessons <span className="ml-1 text-sm font-normal text-neutral-500">{visible.length}</span></h2>
             <ViewToggle path="/lessons" params={{ cat, field, q: q || undefined }} current={view} options={[{ key: "topic", label: "By topic" }, { key: "month", label: "By month" }]} accent="bg-amber-500/20 text-amber-100" hash="mine" />
           </div>
+          {visible.length > 0 && (
+            <SlideDeck
+              id="my-lessons"
+              title="Review my lessons"
+              label="Review as slides"
+              className="mb-3"
+              slides={visible.map((r) => ({
+                key: r.id,
+                eyebrow: `${catLabel(r.category)} · ${formatDate(r.learnedOn)}`,
+                title: r.lesson,
+                body: (
+                  <>
+                    {r.context && <p>{r.context}</p>}
+                    {r.source && <p className="text-sm text-neutral-500">From: {r.source}</p>}
+                  </>
+                ),
+              }))}
+            />
+          )}
           <form action="/lessons" className="mb-3 flex gap-2">
             <input type="hidden" name="view" value={view} />
             {cat && <input type="hidden" name="cat" value={cat} />}

@@ -9,6 +9,7 @@ import { daysBetween } from "@/lib/challenge";
 import { Button, Card, Input, Textarea } from "@/components/ui";
 import { Folder, groupBy, monthLabel } from "@/components/Folders";
 import { saveReflection, restartTrial, startTrial, stopTrial } from "./rules-actions";
+import { SlideDeck } from "@/components/Present";
 
 type Reflection = typeof ruleReflections.$inferSelect;
 type TrialRow = typeof growthTrials.$inferSelect;
@@ -337,6 +338,18 @@ export async function RulesTab({ userId, age, yearDay, today, v, saved, h, bed, 
             <p className="text-sm italic text-neutral-200">&ldquo;{SENTENCE_INTRO}&rdquo;</p>
             <div className="mt-3"><Practice>{SENTENCE_PRACTICE}</Practice></div>
             <p className="mt-2 text-xs text-neutral-500">The Reflect tab follows this rhythm for you: day {dayNo} of your year is sentence {sentence.n}.</p>
+            <SlideDeck
+              id="year-sentences"
+              title="27 sentences for your 20s and 30s"
+              className="mt-3"
+              start={sentence.n - 1}
+              slides={SENTENCES.map((x) => ({
+                key: String(x.n),
+                eyebrow: `Sentence ${x.n} of 27 · ${x.theme}${x.n === sentence.n ? " · today" : ""}`,
+                title: x.text,
+                body: <p><span className="font-semibold text-amber-200">Live it today: </span>{x.act}</p>,
+              }))}
+            />
           </Card>
           <ol className="space-y-2">
             {SENTENCES.map((s) => {
@@ -368,6 +381,24 @@ export async function RulesTab({ userId, age, yearDay, today, v, saved, h, bed, 
       return (
         <div className="space-y-2">
           <p className="text-xs text-neutral-500">Fourteen simple rules for time, focus, money, sleep and decisions. Today&apos;s is open; the Reflect tab rotates through them.</p>
+          <SlideDeck
+            id="year-hacks"
+            title="14 life hacks"
+            start={hack.n - 1}
+            slides={HACKS.map((x) => ({
+              key: x.key,
+              eyebrow: `Hack ${x.n} of 14 · ${x.area}${x.key === hack.key ? " · today" : ""}`,
+              title: x.title,
+              body: (
+                <>
+                  <p className="text-lg text-neutral-100">{x.oneLine}</p>
+                  {x.body.map((b) => <p key={b}>{b}</p>)}
+                  <p className="rounded-lg bg-neutral-900 px-3 py-2 text-sm"><span className="font-semibold text-neutral-100">Put it into practice: </span>{x.practice}</p>
+                  <p className="italic text-indigo-200">Reflect: {x.reflect}</p>
+                </>
+              ),
+            }))}
+          />
           {HACKS.map((x) => {
             const isToday = x.key === hack.key;
             const applied = refl.filter((r) => r.hack === x.n && r.applied).length;

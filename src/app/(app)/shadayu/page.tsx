@@ -11,7 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { daysBetween, nairobiHour, nairobiToday, weekStartOf } from "@/lib/challenge";
 import { addDaysISO, attempt, formatDate } from "@/lib/utils";
 import { Folder, groupBy, monthLabel } from "@/components/Folders";
-import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
+import { TabFooter, TabHub, TabNav, type HubTile, type TabItem } from "@/components/TabNav";
+import { Carousel, SectionTitle, SlideDeck } from "@/components/Present";
 import { Emblem } from "./Emblem";
 import { Eyebrow, GhostButton, GoldButton, Panel, Quote, Saved, Title, field } from "./ui";
 import { declareChapter, holdConvention, proposeAmendment, saveDecision, saveEmergency, saveNight, saveWeek, setEntryStatus, signOath } from "./actions";
@@ -24,6 +25,7 @@ type Entry = typeof shadayuEntries.$inferSelect;
 type Profile = typeof shadayuProfile.$inferSelect;
 
 const TABS: Omit<TabItem, "href">[] = [
+  { key: "hub", label: "Overview", icon: "hub", group: "SHADAYU", hint: "Every part of SHADAYU at a glance, with what needs you today." },
   { key: "seal", label: "The Seal", icon: "shield", group: "SHADAYU", hint: "The emblem, the motto, the purpose and what the Council asks of you today." },
   { key: "rite", label: "Daily Rite", icon: "flame", group: "Live it", hint: "Tonight's Nightly Tribunal: the seven practices, the one question, a win, a lesson and a correction." },
   { key: "council", label: "Weekly Council", icon: "scorecard", group: "Live it", hint: "Sunday: score the Seven Pillars 1 to 5. Anything below its floor gets one concrete action." },
@@ -44,7 +46,7 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const today = nairobiToday();
-  const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "seal";
+  const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "hub";
   const nav: TabItem[] = TABS.map((t) => ({ ...t, href: `/shadayu?tab=${t.key}` }));
   const saved = sp.saved === "1";
 
@@ -75,15 +77,36 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-4xl">
+      {tab === "hub" || tab === "seal" ? (
       <header className="relative mb-4 overflow-hidden rounded-2xl border border-[#D4A548]/40 bg-[radial-gradient(ellipse_at_50%_0%,#2A1C14,#0E0F13_70%)] px-5 py-6 text-center sm:py-8">
-        <Emblem className="mx-auto h-40 w-auto sm:h-52" />
-        <h1 className="mt-3 font-serif text-3xl font-black tracking-[0.35em] text-[#E9C46A] sm:text-4xl">SHADAYU</h1>
-        <p className="mt-1 font-serif text-xs tracking-[0.3em] text-[#E0622A] sm:text-sm">THE UNCONQUERABLE SPIRIT</p>
-        <p className="mx-auto mt-3 max-w-md text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C9C3B6]">{MOTTO.join(" ")}</p>
-      </header>
+          <Emblem className="mx-auto h-40 w-auto sm:h-52" />
+          <h1 className="mt-3 font-serif text-3xl font-black tracking-[0.35em] text-[#E9C46A] sm:text-4xl">SHADAYU</h1>
+          <p className="mt-1 font-serif text-xs tracking-[0.3em] text-[#E0622A] sm:text-sm">THE UNCONQUERABLE SPIRIT</p>
+          <p className="mx-auto mt-3 max-w-md text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C9C3B6]">{MOTTO.join(" ")}</p>
+        </header>
+      ) : (
+        <SectionTitle title="SHADAYU" meta={`${chapter.n}. ${chapter.name}`} href="/shadayu" />
+      )}
 
       <TabNav tabs={nav} active={tab} />
       {setup}
+
+      {tab === "hub" && (() => {
+        const thisWeekRow = weeks?.find((w) => w.weekStart === thisWeek);
+        const openEm = (entries ?? []).filter((e) => e.kind === "emergency" && e.status === "open").length;
+        const decisions = (entries ?? []).filter((e) => e.kind === "decision").length;
+        const st: Record<string, Pick<HubTile, "status" | "tone">> = {
+          seal: { status: `${seat.name} presides: ${seat.question}`, tone: "idle" },
+          rite: { status: tonight?.answer ? `Tribunal held ✓ · ${streak}-night streak` : `Tonight's Tribunal · ${streak}-night streak`, tone: tonight?.answer ? "done" : nairobiHour() >= 18 ? "alert" : "todo" },
+          council: { status: thisWeekRow ? "This week scored ✓" : "Score the Seven Pillars this week", tone: thisWeekRow ? "done" : new Date(today + "T00:00:00Z").getUTCDay() === 0 ? "alert" : "idle" },
+          council7: { status: `${decisions} decision${decisions === 1 ? "" : "s"} put to the Council`, tone: "idle" },
+          emergency: { status: openEm ? `${openEm} open · hold the floors` : "Protocol ready when fire comes", tone: openEm ? "alert" : "idle" },
+          laws: { status: "10 laws · 7 rights · 5 red lines", tone: "idle" },
+          chapters: { status: `${chapter.n}. ${chapter.name}: ${chapter.mandate}`, tone: "idle" },
+          constitution: { status: profile?.oathSignedOn ? `Oath signed ${formatDate(profile.oathSignedOn, { day: "numeric", month: "short", year: "numeric" })}` : "The Oath is not yet signed", tone: profile?.oathSignedOn ? "done" : "todo" },
+        };
+        return <TabHub tiles={nav.filter((t) => t.key !== "hub").map((t) => ({ ...t, ...st[t.key], wide: t.key === "rite" }))} />;
+      })()}
 
       {tab === "seal" && (
         <div className="space-y-4">
@@ -117,21 +140,21 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
 
           <Panel>
             <Title sub="Article XIII: the official seal and what each part stands for.">The emblem</Title>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <Carousel label="The emblem">
               {EMBLEM.map((e) => (
                 <div key={e.name} className="rounded-lg border border-[#D4A548]/20 bg-[#0E0F13] p-3">
                   <p className="font-serif text-sm font-bold text-[#E9C46A]">{e.name}</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#C9C3B6]">{e.text}</p>
                 </div>
               ))}
-            </div>
+            </Carousel>
           </Panel>
 
           <Panel>
             <Title>Three reminders</Title>
-            <div className="space-y-2.5">
-              {REMINDERS.map((r) => <p key={r.name} className="text-sm leading-relaxed text-neutral-300"><span className="font-semibold text-[#E9C46A]">{r.name}</span> {r.text}</p>)}
-            </div>
+            <Carousel label="Three reminders">
+              {REMINDERS.map((r) => <div key={r.name} className="rounded-lg border border-[#D4A548]/20 bg-[#0E0F13] p-3 text-sm leading-relaxed text-neutral-300"><p className="font-serif font-bold text-[#E9C46A]">{r.name}</p><p className="mt-1">{r.text}</p></div>)}
+            </Carousel>
           </Panel>
         </div>
       )}
@@ -232,7 +255,14 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
       {tab === "council7" && (
         <div className="space-y-4">
           {saved && <Saved>The Council has been heard.</Saved>}
-          <div className="grid gap-2 sm:grid-cols-2">
+          <SlideDeck
+            id="shadayu-council"
+            title="The Council of Seven"
+            start={COUNCIL.findIndex((c) => c.key === seat.key)}
+            label="Meet the Council as slides"
+            slides={COUNCIL.map((c) => ({ key: c.key, eyebrow: `${c.virtue} · ${c.domain}${c.key === seat.key ? " · presides today" : ""}`, title: c.name, body: <><p className="font-serif text-xl italic text-[#EDE6D6]">&ldquo;{c.question}&rdquo;</p><p>{c.story}</p><p className="text-neutral-100">{c.lesson}</p></> }))}
+          />
+          <Carousel label="The Council of Seven">
             {COUNCIL.map((s) => (
               <Panel key={s.key} className={s.key === seat.key ? "!border-[#E0622A]/60" : ""}>
                 <div className="flex items-baseline justify-between gap-2">
@@ -244,7 +274,7 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
                 <p className="mt-2 text-xs leading-relaxed text-[#C9C3B6]">{s.story} {s.lesson}</p>
               </Panel>
             ))}
-          </div>
+          </Carousel>
           <Panel>
             <Title>The Balance Clause</Title>
             <p className="text-sm leading-relaxed text-neutral-300">{BALANCE_CLAUSE}</p>
@@ -327,6 +357,11 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
         <div className="space-y-4">
           <Panel>
             <Title sub="Binding obligations, not aspirations.">The Ten Laws</Title>
+            <SlideDeck id="shadayu-laws" title="Laws, rights and red lines" className="mb-3" label="Recite as slides" slides={[
+              ...LAWS.map((l, i) => ({ key: `law${i}`, eyebrow: `Law ${String(i + 1).padStart(2, "0")} of 10${i === 0 ? " · entrenched" : ""}${[0, 4, 5].includes(i) ? " · never suspended" : ""}`, title: l, body: null })),
+              ...RIGHTS.map((r) => ({ key: r.name, eyebrow: "The Rights of the Spirit", title: r.name, body: <p className="text-lg">{r.text}</p> })),
+              { key: "red", eyebrow: "Forbidden without exception", title: "The Red Lines", body: <ul className="space-y-2">{RED_LINES.map((r) => <li key={r}>• {r}</li>)}</ul> },
+            ]} />
             <ol className="space-y-2">
               {LAWS.map((l, i) => (
                 <li key={l} className="flex gap-3 rounded-lg border border-neutral-800 bg-[#0E0F13] px-3 py-2.5">
@@ -363,7 +398,10 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
       {tab === "chapters" && (
         <div className="space-y-4">
           {saved && <Saved>Chapter declared.</Saved>}
-          <p className="text-sm text-neutral-400">My life proceeds through five chapters. I advance not by age but by evidence.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-neutral-400">My life proceeds through five chapters. I advance not by age but by evidence.</p>
+            <SlideDeck id="shadayu-chapters" title="The five chapters" start={CHAPTERS.findIndex((c) => c.key === chapter.key)} slides={CHAPTERS.map((c) => ({ key: c.key, eyebrow: `Chapter ${c.n}${c.key === chapter.key ? " · current" : ""}`, title: `${c.name}: ${c.mandate}`, body: <><p className="text-lg text-neutral-100">{c.body}</p><p><span className="text-neutral-500">Aim:</span> {c.aim}</p><p><span className="text-neutral-500">Complete when:</span> {c.sign}</p></> }))} />
+          </div>
           <ol className="relative space-y-3 border-l border-[#D4A548]/30 pl-5">
             {CHAPTERS.map((c, i) => {
               const cur = c.key === chapter.key;
@@ -517,6 +555,41 @@ function Article({ n, title, children }: { n: string; title: string; children: R
 function Constitution({ entries, profile, today, sp, chapterName }: { entries: Entry[]; profile: Profile | null; today: string; sp: { signed?: string; convened?: string; cooling?: string }; chapterName: string }) {
   const proposed = entries.filter((e) => e.status === "proposed");
   const decided = entries.filter((e) => e.status !== "proposed").reverse();
+  const arts: { n: string; title: string; body: React.ReactNode }[] = [
+    { n: "", title: "Preamble", body: (<>{PREAMBLE.map((p) => <p key={p}>{p}</p>)}</>) },
+    { n: "I", title: "Name, Nature and Supremacy", body: (<><p><b className="text-neutral-100">§1. The Name.</b> This philosophy and this life shall be called SHADAYU, a created name joining <i>Shadrach</i> (conviction under fire) and <i>Jatayu</i> (courage in defence of the right). It is a symbol, not a translation.</p>
+            <p><b className="text-neutral-100">§2. The Motto.</b> <i>{MOTTO.join(" ")}</i></p>
+            <p><b className="text-neutral-100">§3. Supremacy.</b> {SUPREMACY}</p>
+            <p><b className="text-neutral-100">§4. Order of Authority.</b> When guidance conflicts, the higher prevails: {ORDER_OF_AUTHORITY.map((o, i) => `(${i + 1}) ${o}`).join("; ")}.</p></>) },
+    { n: "II", title: "Declaration of Purpose", body: (<><p>I exist to become <b className="text-neutral-100">{PURPOSE.charAt(0).toLowerCase() + PURPOSE.slice(1)}</b></p><p>{CREED.replace("To live", "I shall live")}</p></>) },
+    { n: "III", title: "The Council of Seven", body: (<><p>Seven archetypes hold permanent seats in my inner council. Each guards a virtue and asks one question. Before any major decision I shall convene the Council and answer all seven questions honestly.</p>
+            <ul className="space-y-1">{COUNCIL.map((s) => <li key={s.key}><b className="text-neutral-100">{s.name}</b> ({s.virtue}, {s.domain}): <i>{s.question}</i></li>)}</ul>
+            <p><b className="text-neutral-100">§1. The Balance Clause.</b> {BALANCE_CLAUSE}</p>
+            <p><Link href="/shadayu?tab=council7#convene" className="text-[#E9C46A] underline">Convene the Council →</Link></p></>) },
+    { n: "IV", title: "The Seven Pillars", body: (<><p>My life is governed in seven domains. Each has a standard (the ideal) and a floor (the minimum I keep even on my worst days). Floors may be revised at the Annual Convention.</p>
+            <ul className="space-y-1.5">{PILLARS.map((p) => <li key={p.key}><b className="text-neutral-100">{p.name}</b> ({p.steward}). Standard: {p.standard} Floor: {p.floor}.</li>)}</ul></>) },
+    { n: "V", title: "The Ten Laws", body: (<><p>These are binding obligations, not aspirations.</p><ol className="list-decimal space-y-1 pl-5">{LAWS.map((l) => <li key={l}>{l}</li>)}</ol></>) },
+    { n: "VI", title: "The Rights of the Spirit", body: (<><p>A constitution that only commands will break the one it governs. I therefore grant myself these rights, which no ambition may revoke:</p><ol className="list-decimal space-y-1 pl-5">{RIGHTS.map((r) => <li key={r.name}><b className="text-neutral-100">{r.name}</b> {r.text}</li>)}</ol></>) },
+    { n: "VII", title: "The Red Lines", body: (<><p>Drawn from Laws 1, 5, 6, 7 and 8, these acts are forbidden without exception:</p><ul className="list-disc space-y-1 pl-5">{RED_LINES.map((r) => <li key={r}>{r}</li>)}</ul></>) },
+    { n: "VIII", title: "The Five Chapters of the Journey", body: (<><p>My life proceeds through five chapters. I advance not by age but by evidence.</p>
+            <ul className="space-y-1">{CHAPTERS.map((c) => <li key={c.key}><b className="text-neutral-100">{c.n}. {c.name}</b>: {c.mandate}. Aim: {c.aim} Complete when: {c.sign}</li>)}</ul>
+            <p><b className="text-neutral-100">Declared current chapter:</b> {chapterName}. <Link href="/shadayu?tab=chapters" className="text-[#E9C46A] underline">Change</Link></p></>) },
+    { n: "IX", title: "The Daily Rite", body: (<><ul className="space-y-1">{RITE.map((r) => <li key={r.key}><b className="text-neutral-100">{r.practice}</b>: {r.intention} ({r.seat}).</li>)}<li><b className="text-neutral-100">Evening review</b>: assess choices honestly; learn and reset (all seven).</li></ul>
+            <p>{RITE_NOTE}</p></>) },
+    { n: "X", title: "The Courts of Review", body: (<><p>A law without review is a wish. My conduct shall be examined at four levels:</p>
+            <ol className="list-decimal space-y-1 pl-5">{COURTS.map((c) => <li key={c.name}><b className="text-neutral-100">{c.name}</b> ({c.when}). {c.text}</li>)}</ol></>) },
+    { n: "XI", title: "The State of Emergency", body: (<><p>When fire comes (loss, failure, temptation, grief, overwhelm) this protocol takes effect:</p>
+            <ol className="list-decimal space-y-1 pl-5">{EMERGENCY.map((e) => <li key={e.key}><b className="text-neutral-100">{e.name}</b> {e.text}</li>)}</ol>
+            <p><b className="text-neutral-100">Suspension clause.</b> {SUSPENSION}</p></>) },
+    { n: "XII", title: "The Philosophical Counsel", body: (<><p>The following teachers advise, but do not govern:</p><ul className="space-y-1">{COUNSEL.map((c) => <li key={c.school}><b className="text-neutral-100">{c.school} ({c.teacher}):</b> {c.text}</li>)}</ul></>) },
+    { n: "XIII", title: "The Emblem", body: (<><ul className="space-y-1">{EMBLEM.map((e) => <li key={e.name}><b className="text-neutral-100">{e.name}:</b> {e.text}</li>)}</ul></>) },
+    { n: "XIV", title: "Amendments", body: (<><ol className="list-decimal space-y-1 pl-5">{AMENDMENT_RULES.map((a) => <li key={a}>{a}</li>)}</ol></>) }
+  ];
+  const slides = [
+    ...arts.map((a) => ({ key: a.title, eyebrow: a.n ? `Article ${a.n}` : "The Constitution of SHADAYU", title: a.title, body: a.body })),
+    { key: "oath", eyebrow: "Article XV", title: "The Oath", body: <>{OATH.map((o) => <p key={o} className="font-serif italic text-neutral-100">{o}</p>)}<p className="font-serif font-bold tracking-wider text-[#E9C46A]">{MOTTO.join(" ")}</p></> },
+    ...REMINDERS.map((r) => ({ key: r.name, eyebrow: "The three reminders", title: r.name, body: <p className="text-lg text-neutral-100">{r.text}</p> })),
+  ];
   return (
     <div className="space-y-4">
       {sp.signed === "1" && <Saved>The Oath is signed.</Saved>}
@@ -528,50 +601,10 @@ function Constitution({ entries, profile, today, sp, chapterName }: { entries: E
           <Eyebrow>The supreme law of an unconquerable spirit</Eyebrow>
           <h2 className="mt-1 font-serif text-2xl font-bold tracking-wider text-[#E9C46A]">The Constitution of SHADAYU</h2>
           <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#C9C3B6]">{MOTTO.join(" ")}</p>
+          <SlideDeck id="shadayu-constitution" title="The Constitution of SHADAYU" slides={slides} label="Read the Constitution as slides" className="mt-4" />
         </div>
         <div className="mt-6 space-y-4">
-          <Article n="" title="Preamble">{PREAMBLE.map((p) => <p key={p}>{p}</p>)}</Article>
-          <Article n="I" title="Name, Nature and Supremacy">
-            <p><b className="text-neutral-100">§1. The Name.</b> This philosophy and this life shall be called SHADAYU, a created name joining <i>Shadrach</i> (conviction under fire) and <i>Jatayu</i> (courage in defence of the right). It is a symbol, not a translation.</p>
-            <p><b className="text-neutral-100">§2. The Motto.</b> <i>{MOTTO.join(" ")}</i></p>
-            <p><b className="text-neutral-100">§3. Supremacy.</b> {SUPREMACY}</p>
-            <p><b className="text-neutral-100">§4. Order of Authority.</b> When guidance conflicts, the higher prevails: {ORDER_OF_AUTHORITY.map((o, i) => `(${i + 1}) ${o}`).join("; ")}.</p>
-          </Article>
-          <Article n="II" title="Declaration of Purpose"><p>I exist to become <b className="text-neutral-100">{PURPOSE.charAt(0).toLowerCase() + PURPOSE.slice(1)}</b></p><p>{CREED.replace("To live", "I shall live")}</p></Article>
-          <Article n="III" title="The Council of Seven">
-            <p>Seven archetypes hold permanent seats in my inner council. Each guards a virtue and asks one question. Before any major decision I shall convene the Council and answer all seven questions honestly.</p>
-            <ul className="space-y-1">{COUNCIL.map((s) => <li key={s.key}><b className="text-neutral-100">{s.name}</b> ({s.virtue}, {s.domain}): <i>{s.question}</i></li>)}</ul>
-            <p><b className="text-neutral-100">§1. The Balance Clause.</b> {BALANCE_CLAUSE}</p>
-            <p><Link href="/shadayu?tab=council7#convene" className="text-[#E9C46A] underline">Convene the Council →</Link></p>
-          </Article>
-          <Article n="IV" title="The Seven Pillars">
-            <p>My life is governed in seven domains. Each has a standard (the ideal) and a floor (the minimum I keep even on my worst days). Floors may be revised at the Annual Convention.</p>
-            <ul className="space-y-1.5">{PILLARS.map((p) => <li key={p.key}><b className="text-neutral-100">{p.name}</b> ({p.steward}). Standard: {p.standard} Floor: {p.floor}.</li>)}</ul>
-          </Article>
-          <Article n="V" title="The Ten Laws"><p>These are binding obligations, not aspirations.</p><ol className="list-decimal space-y-1 pl-5">{LAWS.map((l) => <li key={l}>{l}</li>)}</ol></Article>
-          <Article n="VI" title="The Rights of the Spirit"><p>A constitution that only commands will break the one it governs. I therefore grant myself these rights, which no ambition may revoke:</p><ol className="list-decimal space-y-1 pl-5">{RIGHTS.map((r) => <li key={r.name}><b className="text-neutral-100">{r.name}</b> {r.text}</li>)}</ol></Article>
-          <Article n="VII" title="The Red Lines"><p>Drawn from Laws 1, 5, 6, 7 and 8, these acts are forbidden without exception:</p><ul className="list-disc space-y-1 pl-5">{RED_LINES.map((r) => <li key={r}>{r}</li>)}</ul></Article>
-          <Article n="VIII" title="The Five Chapters of the Journey">
-            <p>My life proceeds through five chapters. I advance not by age but by evidence.</p>
-            <ul className="space-y-1">{CHAPTERS.map((c) => <li key={c.key}><b className="text-neutral-100">{c.n}. {c.name}</b>: {c.mandate}. Aim: {c.aim} Complete when: {c.sign}</li>)}</ul>
-            <p><b className="text-neutral-100">Declared current chapter:</b> {chapterName}. <Link href="/shadayu?tab=chapters" className="text-[#E9C46A] underline">Change</Link></p>
-          </Article>
-          <Article n="IX" title="The Daily Rite">
-            <ul className="space-y-1">{RITE.map((r) => <li key={r.key}><b className="text-neutral-100">{r.practice}</b>: {r.intention} ({r.seat}).</li>)}<li><b className="text-neutral-100">Evening review</b>: assess choices honestly; learn and reset (all seven).</li></ul>
-            <p>{RITE_NOTE}</p>
-          </Article>
-          <Article n="X" title="The Courts of Review">
-            <p>A law without review is a wish. My conduct shall be examined at four levels:</p>
-            <ol className="list-decimal space-y-1 pl-5">{COURTS.map((c) => <li key={c.name}><b className="text-neutral-100">{c.name}</b> ({c.when}). {c.text}</li>)}</ol>
-          </Article>
-          <Article n="XI" title="The State of Emergency">
-            <p>When fire comes (loss, failure, temptation, grief, overwhelm) this protocol takes effect:</p>
-            <ol className="list-decimal space-y-1 pl-5">{EMERGENCY.map((e) => <li key={e.key}><b className="text-neutral-100">{e.name}</b> {e.text}</li>)}</ol>
-            <p><b className="text-neutral-100">Suspension clause.</b> {SUSPENSION}</p>
-          </Article>
-          <Article n="XII" title="The Philosophical Counsel"><p>The following teachers advise, but do not govern:</p><ul className="space-y-1">{COUNSEL.map((c) => <li key={c.school}><b className="text-neutral-100">{c.school} ({c.teacher}):</b> {c.text}</li>)}</ul></Article>
-          <Article n="XIII" title="The Emblem"><ul className="space-y-1">{EMBLEM.map((e) => <li key={e.name}><b className="text-neutral-100">{e.name}:</b> {e.text}</li>)}</ul></Article>
-          <Article n="XIV" title="Amendments"><ol className="list-decimal space-y-1 pl-5">{AMENDMENT_RULES.map((a) => <li key={a}>{a}</li>)}</ol></Article>
+          {arts.map((a) => <Article key={a.title} n={a.n} title={a.title}>{a.body}</Article>)}
         </div>
       </Panel>
 

@@ -11,6 +11,7 @@ import { Folder } from "@/components/Folders";
 import { ActionButton } from "@/components/ActionButton";
 import { makeMantra } from "../links/actions";
 import Link from "next/link";
+import { SlideDeck } from "@/components/Present";
 import { addMyAffirmation, removeMyAffirmation, saveLibraryAffirmation } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +65,16 @@ export default async function AffirmationsPage() {
       <Card className="mb-6">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-neutral-100"><Mic size={15} className="text-indigo-300" /> Read aloud today</h2>
         <p className="mb-3 mt-0.5 text-xs text-neutral-500">Five for today, changing daily. Stand tall, breathe slowly, say each one twice.</p>
+        <SlideDeck
+          id={`affirm-${today}`}
+          title="Read aloud today"
+          label="Speak them as slides"
+          className="mb-3"
+          slides={[
+            ...set.map((a, i) => ({ key: a.key, eyebrow: `${i + 1} of ${set.length} · ${catLabel(a.category)} · say it twice`, title: a.text, body: <p>{a.deeper}</p> })),
+            ...mine.slice(0, 10).map((m) => ({ key: m.id, eyebrow: "My own", title: m.text, body: null })),
+          ]}
+        />
         <ol className="space-y-3">
           {set.map((a, i) => (
             <li key={a.key} className="flex gap-3">

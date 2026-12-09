@@ -6,7 +6,9 @@ import { addDaysISO, formatDate } from "@/lib/utils";
 import { photoUrl } from "@/lib/images";
 import { Button, Card, Input, PageHeader, Textarea } from "@/components/ui";
 import { Folder } from "@/components/Folders";
-import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
+import { TabFooter, TabHub, TabNav, type HubTile, type TabItem } from "@/components/TabNav";
+import { SectionTitle } from "@/components/Present";
+import { sentenceForDay } from "@/db/seed-data/rules-to-live";
 import { RulesTab } from "./RulesTab";
 import { QUARTER_HINTS, THEME_WORDS, YEAR_AREAS, affirmationForDay } from "@/db/seed-data/life";
 import { currentPlan, loadYear, yearInfo } from "@/lib/year";
@@ -130,8 +132,9 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   }
 
   const info = yearInfo(plan.startDate, today);
-  const tab = ["vision", "goals", "quarters", "bucket", "checkins", "rules"].includes(sp.tab ?? "") ? sp.tab! : "vision";
+  const tab = ["hub", "vision", "goals", "quarters", "bucket", "checkins", "rules"].includes(sp.tab ?? "") ? sp.tab! : "hub";
   const tabs: TabItem[] = ([
+    { key: "hub", label: "Overview", icon: "hub", hint: "Your year at a glance: where you are and what each part needs." },
     { key: "vision", label: "Vision", icon: "vision", hint: "Theme, vision, what you leave behind and the letter to yourself." },
     { key: "goals", label: "Goals", icon: "goals", hint: "One goal per life area, with a measure and quarterly milestones." },
     { key: "quarters", label: "Quarters", icon: "quarters", hint: "A focus for each quarter and a review when it ends." },
@@ -150,6 +153,8 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-4xl">
+      {tab === "hub" ? (
+        <>
       <PageHeader image={photoUrl("progress")} eyebrow="My year" title={`Year ${plan.age}`} subtitle={plan.theme ? `Theme: ${plan.theme}` : "Birthday to birthday. Program it on purpose."} />
 
       {info.isBirthday && (
@@ -184,8 +189,26 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
           </div>
         )}
       </Card>
+        </>
+      ) : (
+        <SectionTitle title={`My year · ${plan.age}`} meta={info.started && !info.finished ? `Day ${info.day} of ${info.total}` : undefined} href={`/year?age=${plan.age}`} />
+      )}
 
       <TabNav tabs={tabs} active={tab} />
+
+      {tab === "hub" && (() => {
+        const qFocus = (plan.quarters ?? [])[info.quarter - 1];
+        const monthDone = !!rev("month", info.month);
+        const st: Record<string, Pick<HubTile, "status" | "tone">> = {
+          vision: { status: plan.theme ? `Theme: ${plan.theme}${plan.sealed ? " · letter sealed" : ""}` : "Set the theme, vision and letter", tone: plan.theme && plan.vision ? "done" : "todo" },
+          goals: { status: `${setGoals.length}/${YEAR_AREAS.length} areas set · ${avgProgress}% progress`, tone: setGoals.length === YEAR_AREAS.length ? "done" : "todo" },
+          quarters: { status: qFocus ? `Q${info.quarter}: ${qFocus}` : `Set a focus for Q${info.quarter}`, tone: qFocus ? "idle" : "todo" },
+          bucket: { status: `${bucketDone}/${Math.max(bucket.length, plan.age)} done`, tone: "idle" },
+          checkins: { status: monthDone ? `Month ${info.month} checked in ✓` : `Month ${info.month} check-in due`, tone: monthDone ? "done" : "alert" },
+          rules: { status: `Today: sentence ${sentenceForDay(Math.max(1, info.day)).n} · ${sentenceForDay(Math.max(1, info.day)).theme}`, tone: "todo" },
+        };
+        return <TabHub tiles={tabs.filter((t) => t.key !== "hub").map((t) => ({ ...t, ...st[t.key], wide: t.key === "rules" }))} />;
+      })()}
 
       {tab === "vision" && (
         <Card>

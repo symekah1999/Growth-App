@@ -64,3 +64,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .stem-line { animation: none; }
 }
+
+/* Tab and slide transitions. */
+@keyframes slide-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.slide-in-right { animation: slide-in-right 0.28s ease-out both; }
+.slide-in-left { animation: slide-in-left 0.28s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-in-right, .slide-in-left { animation: none; }
+}

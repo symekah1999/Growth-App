@@ -16,11 +16,16 @@ import { PillarsTab } from "./PillarsTab";
 import { WildTab } from "./WildTab";
 import { KeepUpTab } from "./KeepUpTab";
 import { ProverbsTab } from "./ProverbsTab";
-import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
+import { TabFooter, TabHub, TabNav, type HubTile, type TabItem } from "@/components/TabNav";
+import { SectionTitle } from "@/components/Present";
+import { DAILY_CHECKS } from "@/db/seed-data/challenge";
+import { animalForDay } from "@/db/seed-data/wild";
+import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 const TABS: Omit<TabItem, "href">[] = [
+  { key: "hub", label: "Overview", icon: "hub", group: "Every day", hint: "Every part of the challenge at a glance, with where you stand today." },
   { key: "today", label: "Today", icon: "today", group: "Every day", hint: "Rituals, today's verse and your 7 points for the day." },
   { key: "keepup", label: "Keep-up", icon: "keepup", group: "Every day", hint: "This week at a glance: which rules you kept and where you slipped." },
   { key: "rules", label: "15 rules", icon: "rules", group: "Every day", hint: "The 15 rules by phase. Tick a month once you have the proof." },
@@ -36,7 +41,7 @@ const TABS: Omit<TabItem, "href">[] = [
 export default async function ChallengePage({ searchParams }: { searchParams: Promise<{ tab?: string; d?: string; w?: string; p?: string; ritual?: string; restart?: string; restarted?: string; saved?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "today";
+  const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "hub";
   const today = nairobiToday();
   const saved = sp.saved === "1";
 
@@ -103,10 +108,51 @@ export default async function ChallengePage({ searchParams }: { searchParams: Pr
     { key: "recap", label: "Recap", icon: "recap", href: "/challenge/recap", group: "Track", hint: "The story of your challenge so far, in numbers.", accent: true },
   ];
 
+  const checksToday = (data.days.find((d) => d.day === today)?.checks ?? {}) as Record<string, boolean>;
+  const pts = DAILY_CHECKS.filter((c) => checksToday[c.key]).length;
+  const mDone = !!data.rituals?.some((r) => r.day === today && r.kind === "morning");
+  const eDone = !!data.rituals?.some((r) => r.day === today && r.kind === "evening");
+  const pillarsToday = data.pillars?.filter((r) => r.day === today).length ?? 0;
+  const lastReview = data.reviews[0];
+  const status: Record<string, Pick<HubTile, "status" | "tone">> = {
+    today: { status: `${pts}/7 points · rituals ${mDone ? "AM ✓" : "AM –"} ${eDone ? "PM ✓" : "PM –"}`, tone: pts >= 7 ? "done" : "todo" },
+    keepup: { status: "How this week's rules are holding" },
+    rules: { status: `${data.ruleChecks.length} proofs ticked · month ${phase.month} focus`, tone: "idle" },
+    proverbs: data.proverbs ? { status: data.proverbs.some((r) => r.day === today) ? "Today's verse read ✓" : "Today's verse waiting", tone: data.proverbs.some((r) => r.day === today) ? "done" : "todo" } : {},
+    pillars: data.pillars ? { status: `${pillarsToday}/10 lived today`, tone: pillarsToday >= 10 ? "done" : "todo" } : {},
+    wild: data.wild ? { status: `${animalForDay(today).name}${data.wild.some((r) => r.day === today) ? " · done ✓" : ""}`, tone: data.wild.some((r) => r.day === today) ? "done" : "idle" } : {},
+    review: { status: lastReview ? `Last: week ending ${formatDate(lastReview.weekEnding, { day: "numeric", month: "short" })}` : "No weekly review yet", tone: new Date(today + "T00:00:00Z").getUTCDay() === 0 ? "alert" : "idle" },
+    scorecard: { status: `${data.scorecard.length} checkpoint${data.scorecard.length === 1 ? "" : "s"} recorded` },
+    plan: { status: data.plan?.headline || "Set your dates, why and headline" },
+  };
+  const tiles: HubTile[] = nav.filter((t) => t.key !== "hub").map((t) => ({ ...t, ...status[t.key], wide: t.key === "today" }));
+
   return (
     <div className="mx-auto max-w-4xl">
-      {header}
+      {tab === "hub" ? header : <SectionTitle title="6-Month Challenge" meta={phase.started && !phase.finished ? `Day ${phase.dayNo} of ${phase.total}` : undefined} href="/challenge" />}
       <TabNav tabs={nav} active={tab} />
+
+      {tab === "hub" && (
+        <TabHub
+          tiles={tiles}
+          intro={
+            <Card className="border-indigo-800/40">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-indigo-300">{phase.started ? (phase.finished ? "Challenge complete" : `Day ${phase.dayNo} of ${phase.total} · month ${phase.month}`) : "Starts soon"}</p>
+                  <p className="mt-0.5 text-sm text-neutral-300">{data.plan?.headline || "Remove the noise, build the engine, ship the proof."}</p>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums text-neutral-50">{phase.pct}%</p>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-800"><div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400" style={{ width: `${phase.pct}%` }} /></div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Link href="/challenge/ritual?mode=morning" className={`rounded-xl border px-3 py-2.5 text-sm ${mDone ? "border-emerald-800/60 text-emerald-200" : "border-amber-700/50 bg-amber-500/10 text-amber-100"}`}>{mDone ? "Morning ritual ✓" : "Start morning ritual"}</Link>
+                <Link href="/challenge/ritual?mode=evening" className={`rounded-xl border px-3 py-2.5 text-sm ${eDone ? "border-emerald-800/60 text-emerald-200" : "border-indigo-700/50 bg-indigo-500/10 text-indigo-100"}`}>{eDone ? "Evening ritual ✓" : "Start evening ritual"}</Link>
+              </div>
+            </Card>
+          }
+        />
+      )}
 
       {tab === "today" && sp.restarted === "1" && <p className="mb-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300" role="status">Challenge restarted. Day 1 is your new start date.</p>}
       {tab === "today" && data.rituals && (() => {

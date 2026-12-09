@@ -5,6 +5,7 @@ import { RULES } from "@/db/seed-data/challenge";
 import { addDaysISO, formatDate } from "@/lib/utils";
 import { proverbsStreak, type WildRow } from "@/lib/challenge";
 import { saveWildDay, unmarkWildDay } from "./actions";
+import { Carousel, SlideDeck } from "@/components/Present";
 
 export function WildTab({ rows, today, month, started, saved }: { rows: WildRow[]; today: string; month: number; started: boolean; saved: boolean }) {
   const animal = animalForDay(today);
@@ -51,7 +52,7 @@ export function WildTab({ rows, today, month, started, saved }: { rows: WildRow[
       <div>
         <h2 className="mb-1 text-sm font-semibold text-neutral-100">Built to last</h2>
         <p className="mb-2 text-xs text-neutral-500">What the long-lived animals have in common, and the rules each one supports.</p>
-        <div className="space-y-2">
+        <Carousel label="Built to last">
           {LONGEVITY.map((p) => (
             <Card key={p.title} className="!p-3">
               <div className="flex items-start justify-between gap-2">
@@ -64,11 +65,32 @@ export function WildTab({ rows, today, month, started, saved }: { rows: WildRow[
               <p className="mt-1 text-sm leading-relaxed text-neutral-300">{p.body}</p>
             </Card>
           ))}
-        </div>
+        </Carousel>
       </div>
 
       <div>
-        <h2 className="mb-1 text-sm font-semibold text-neutral-100">The apex field guide</h2>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-neutral-100">The apex field guide</h2>
+          <SlideDeck
+            id="challenge-apex"
+            title="The apex field guide"
+            start={Math.max(0, ANIMALS.findIndex((a) => a.key === animal.key))}
+            slides={ANIMALS.map((a) => ({
+              key: a.key,
+              eyebrow: `${a.realm} · ${a.rules}${a.key === animal.key ? " · animal of the day" : ""}`,
+              title: a.name,
+              body: (
+                <>
+                  <p className="text-lg text-neutral-100">{a.tagline}</p>
+                  <ul className="space-y-1">{a.facts.map((f) => <li key={f}>• {f}</li>)}</ul>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">What it teaches</p>
+                  <ul className="space-y-1 text-neutral-100">{a.lessons.map((f) => <li key={f}>• {f}</li>)}</ul>
+                  <p className="rounded-lg bg-neutral-900 px-3 py-2 text-sm"><span className="font-semibold text-indigo-300">Do today: </span>{a.practise}</p>
+                </>
+              ),
+            }))}
+          />
+        </div>
         <p className="mb-2 text-xs text-neutral-500">{ANIMALS.length} animals, each with what they do, what it teaches, and one action for today.</p>
         <div className="space-y-2">
           {ANIMALS.map((a) => (

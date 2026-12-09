@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays, ClipboardCheck, Compass, Crown,
   Eye, Flag, Gem, Shield, Flame, Users, LifeBuoy, Scale, Mountain, Gauge, LayoutGrid, ListChecks, Map as MapIcon, PawPrint, ScrollText, Sparkles, Sun, Target, X,
@@ -10,7 +11,7 @@ import {
 const ICONS = {
   today: Sun, rules: ListChecks, keepup: CalendarCheck, plan: ScrollText, review: ClipboardCheck,
   scorecard: Gauge, proverbs: BookOpen, pillars: Crown, wild: PawPrint, guide: Compass, recap: BarChart3,
-  vision: Eye, goals: Target, quarters: MapIcon, bucket: Sparkles, checkins: CalendarDays, flag: Flag, live: Gem, shield: Shield, flame: Flame, users: Users, lifebuoy: LifeBuoy, scale: Scale, mountain: Mountain,
+  vision: Eye, goals: Target, quarters: MapIcon, bucket: Sparkles, checkins: CalendarDays, flag: Flag, live: Gem, shield: Shield, flame: Flame, users: Users, lifebuoy: LifeBuoy, scale: Scale, mountain: Mountain, hub: LayoutGrid,
 } as const;
 
 export type TabIcon = keyof typeof ICONS;
@@ -21,7 +22,13 @@ export type TabItem = { key: string; label: string; href: string; icon: TabIcon;
  * kept in view), an "All" sheet listing every section with a one-line hint, and a
  * line under the bar saying where you are.
  */
+const SWIPE_KEY = "tabswipe";
+const NO_SWIPE = "[data-noswipe], input, textarea, select, [contenteditable='true'], .overflow-x-auto, table, [role='dialog']";
+
 export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
+  const router = useRouter();
+  const barRef = useRef<HTMLDivElement>(null);
+  const [showHint, setShowHint] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -46,11 +53,62 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Swipe left / right anywhere on the page (phones) to move to the next / previous tab.
+  const list = tabs.filter((t) => !t.accent);
+  const idx = list.findIndex((t) => t.key === current.key);
+  useEffect(() => {
+    let start: { x: number; y: number; t: number } | null = null;
+    const onStart = (e: TouchEvent) => {
+      const el = e.target as Element | null;
+      if (e.touches.length !== 1 || open || document.documentElement.dataset.overlay || el?.closest?.(NO_SWIPE)) { start = null; return; }
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!start) return;
+      const dx = e.changedTouches[0].clientX - start.x;
+      const dy = e.changedTouches[0].clientY - start.y;
+      const quick = Date.now() - start.t < 700;
+      start = null;
+      if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+      const target = dx < 0 ? list[idx + 1] : list[idx - 1];
+      if (!target) return;
+      try { sessionStorage.setItem(SWIPE_KEY, dx < 0 ? "next" : "prev"); } catch { /* ignore */ }
+      router.push(target.href, { scroll: false });
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => { window.removeEventListener("touchstart", onStart); window.removeEventListener("touchend", onEnd); };
+  }, [list, idx, open, router]);
+
+  // Slide the new tab's content in from the side it came from.
+  useEffect(() => {
+    let dir: string | null = null;
+    try { dir = sessionStorage.getItem(SWIPE_KEY); sessionStorage.removeItem(SWIPE_KEY); } catch { /* ignore */ }
+    const bar = barRef.current;
+    if (!dir || !bar?.parentElement) return;
+    const cls = dir === "next" ? "slide-in-right" : "slide-in-left";
+    const kids = Array.from(bar.parentElement.children).slice(Array.from(bar.parentElement.children).indexOf(bar) + 1) as HTMLElement[];
+    kids.forEach((k) => k.classList.add(cls));
+    const top = bar.getBoundingClientRect().top + window.scrollY;
+    if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top - 8) });
+    const t = setTimeout(() => kids.forEach((k) => k.classList.remove(cls)), 400);
+    return () => clearTimeout(t);
+  }, [active]);
+
+  // Show "swipe between tabs" the first few times on a touch screen.
+  useEffect(() => {
+    try {
+      if (!window.matchMedia("(pointer: coarse)").matches || list.length < 2) return;
+      const n = Number(localStorage.getItem("tabswipe-hint") ?? 0);
+      if (n < 3) { setShowHint(true); localStorage.setItem("tabswipe-hint", String(n + 1)); }
+    } catch { /* ignore */ }
+  }, [list.length]);
+
   const groups = Array.from(new Set(tabs.map((t) => t.group ?? "")));
 
   return (
     <>
-      <div className="tabbar-sticky -mx-4 mb-4 border-b border-neutral-800/70 bg-neutral-950/85 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div ref={barRef} className="tabbar-sticky -mx-4 mb-4 border-b border-neutral-800/70 bg-neutral-950/85 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <nav ref={rowRef} aria-label="Sections" className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -93,6 +151,11 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
         </div>
       </div>
 
+      {showHint && (
+        <p className="-mt-2 mb-3 flex items-center justify-center gap-2 text-[11px] text-neutral-500" aria-hidden="true">
+          <ArrowLeft size={12} /> Swipe to move between tabs <ArrowRight size={12} />
+        </p>
+      )}
       {current.hint && (
         <p className="-mt-1 mb-4 flex items-baseline gap-2 text-xs text-neutral-500">
           <span className="shrink-0 whitespace-nowrap font-semibold uppercase tracking-wide text-indigo-300">{current.label}</span>
@@ -162,6 +225,45 @@ export function TabFooter({ tabs, active }: { tabs: TabItem[]; active: string })
           <ArrowRight size={16} className="shrink-0 text-neutral-500" />
         </Link>
       ) : <span />}
+    </div>
+  );
+}
+
+export type HubTile = TabItem & { status?: string; tone?: "done" | "todo" | "alert" | "idle"; wide?: boolean };
+
+const TONE = {
+  done: "bg-emerald-400",
+  todo: "bg-indigo-400 animate-pulse",
+  alert: "bg-amber-400 animate-pulse",
+  idle: "bg-neutral-600",
+} as const;
+
+/** Section overview: one tile per tab, with a live status line, instead of a long first page. */
+export function TabHub({ tiles, intro }: { tiles: HubTile[]; intro?: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      {intro}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {[...tiles.filter((t) => t.wide), ...tiles.filter((t) => !t.wide)].map((t) => {
+          const Icon = ICONS[t.icon];
+          return (
+            <Link
+              key={t.key}
+              href={t.href}
+              className={`group relative flex min-h-[7.5rem] flex-col justify-between overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3.5 transition hover:border-indigo-500/50 hover:bg-neutral-900 active:scale-[0.99] ${t.wide ? "col-span-2" : ""}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-200 group-hover:bg-indigo-500/25"><Icon size={18} /></span>
+                {t.tone && <span className={`mt-1 h-2 w-2 rounded-full ${TONE[t.tone]}`} aria-hidden="true" />}
+              </div>
+              <div className="mt-3 min-w-0">
+                <p className="text-sm font-semibold text-neutral-50">{t.label}</p>
+                {t.status ? <p className="mt-0.5 line-clamp-2 text-xs text-neutral-400">{t.status}</p> : t.hint && <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{t.hint}</p>}
+              </div>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -2,12 +2,26 @@ import { Check } from "lucide-react";
 import { Card } from "@/components/ui";
 import { PHASES, RULES } from "@/db/seed-data/challenge";
 import { toggleRuleCheck } from "./actions";
+import { SlideDeck } from "@/components/Present";
 
 export function RulesTab({ checks, month, started }: { checks: { rule: number; month: number }[]; month: number; started: boolean }) {
   const done = new Set(checks.map((c) => `${c.rule}:${c.month}`));
   const total = checks.length;
+  const slides = RULES.map((r) => ({
+    key: String(r.n),
+    eyebrow: `Phase ${r.phase} · ${PHASES[r.phase].name}${started && r.months.includes(month) ? " · focus now" : ""}`,
+    title: `${r.n}. ${r.slogan}`,
+    body: (
+      <>
+        <p className="text-lg text-neutral-100">{r.means}</p>
+        <p><span className="font-semibold text-neutral-100">Proof:</span> {r.proof}</p>
+        <ul className="list-disc space-y-1 pl-5">{r.tips.map((t) => <li key={t}>{t}</li>)}</ul>
+      </>
+    ),
+  }));
   return (
     <div className="space-y-5">
+      <SlideDeck id="challenge-rules" title="The 15 rules" slides={slides} />
       <p className="text-sm text-neutral-400">
         Rules 1 to 10 are inputs you control daily. Rules 11 to 15 are outputs that show up only if the inputs hold. Tick a month when you have the proof for that rule.
         {started ? ` You are in month ${month}; its focus rules are highlighted.` : ""} <span className="text-neutral-500">{total} checks so far.</span>

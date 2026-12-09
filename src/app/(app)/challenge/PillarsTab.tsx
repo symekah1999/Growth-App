@@ -6,6 +6,7 @@ import { RULES } from "@/db/seed-data/challenge";
 import { addDaysISO, formatDate } from "@/lib/utils";
 import type { PillarRow } from "@/lib/challenge";
 import { savePillarsDay } from "./actions";
+import { Carousel, SlideDeck } from "@/components/Present";
 
 const label = (n: number) => PILLARS[n - 1];
 
@@ -150,7 +151,28 @@ export function PillarsTab({ rows, today, pillar, month, started, saved }: { row
       </Card>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-neutral-100">The ten pillars</h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-neutral-100">The ten pillars</h2>
+          <SlideDeck
+            id="challenge-pillars"
+            title="The ten pillars"
+            start={potd.n - 1}
+            slides={PILLARS.map((p) => ({
+              key: p.key,
+              eyebrow: `Pillar ${p.n} of 10 · ${p.rules}${p.key === potd.key ? " · pillar of the day" : ""}`,
+              title: p.line,
+              body: (
+                <>
+                  <p className="text-lg text-neutral-100">{p.essence}</p>
+                  <p>{p.why}</p>
+                  <blockquote className="border-l-2 border-amber-600/60 pl-3 italic text-neutral-100">&ldquo;{p.verse.text}&rdquo; <span className="not-italic text-xs text-neutral-500">{p.verse.ref}</span></blockquote>
+                  <ul className="space-y-1">{p.daily.map((d) => <li key={d}>• {d}</li>)}</ul>
+                  <p className="rounded-lg bg-neutral-900 px-3 py-2 text-sm"><span className="font-semibold text-indigo-300">Minimum: </span>{p.minimum}</p>
+                </>
+              ),
+            }))}
+          />
+        </div>
         <div className="space-y-2">
           {PILLARS.map((p) => {
             const fits = p.ruleNums.some((n) => focus.has(n));
@@ -172,20 +194,20 @@ export function PillarsTab({ rows, today, pillar, month, started, saved }: { row
       </section>
 
       <section>
-        <h2 className="mb-1 text-sm font-semibold text-neutral-100">How the ten fit together</h2>
-        <div className="space-y-2">
+        <h2 className="mb-2 text-sm font-semibold text-neutral-100">How the ten fit together</h2>
+        <Carousel label="How the ten fit together">
           {ARC.map((a) => (
             <Card key={a.pair} className="!p-3">
               <p className="text-sm font-semibold text-neutral-50">{a.pair}: <span className="font-normal text-neutral-300">{a.pillars.map((n) => label(n).title).join(" + ")}</span></p>
               <p className="mt-1 text-sm leading-relaxed text-neutral-300">{a.body}</p>
             </Card>
           ))}
-        </div>
+        </Carousel>
       </section>
 
       <section>
-        <h2 className="mb-1 text-sm font-semibold text-neutral-100">A day that uses all ten</h2>
-        <div className="space-y-2">
+        <h2 className="mb-2 text-sm font-semibold text-neutral-100">A day that uses all ten</h2>
+        <Carousel label="A day that uses all ten">
           {DAY_FLOW.map((b) => (
             <Card key={b.time} className="!p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{b.time}</p>
@@ -194,7 +216,7 @@ export function PillarsTab({ rows, today, pillar, month, started, saved }: { row
               </ul>
             </Card>
           ))}
-        </div>
+        </Carousel>
       </section>
 
       <Card className="border-emerald-800/40">
