@@ -2,94 +2,126 @@ import { db } from "@/db";
 import { todos } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { asc, eq } from "drizzle-orm";
-import { PageHeader, Card, EmptyState, Input, Button, Select } from "@/components/ui";
+import { Check, Plus, Trash2 } from "lucide-react";
+import { PageHeader, EmptyState } from "@/components/ui";
+import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
+import { DueChip, ListGroup, ListProgress, RowList } from "@/components/Lists";
+import { Folder, groupBy, monthLabel } from "@/components/Folders";
 import { createTodo, toggleTodo, deleteTodo } from "./actions";
-import { formatDate, todayISO } from "@/lib/utils";
+import { todayISO } from "@/lib/utils";
 import type { TodoScope } from "@/db/schema";
 import { photoUrl } from "@/lib/images";
 
-const SCOPES: { key: TodoScope; label: string; placeholder: string }[] = [
-  { key: "daily", label: "Daily", placeholder: "Today" },
-  { key: "monthly", label: "Monthly", placeholder: "This month" },
-  { key: "yearly", label: "Yearly", placeholder: "This year" },
+export const dynamic = "force-dynamic";
+
+type Todo = typeof todos.$inferSelect;
+
+const VIEWS: { key: string; scope?: TodoScope; label: string; icon: TabItem["icon"]; hint: string; add: string }[] = [
+  { key: "today", scope: "daily", label: "Daily", icon: "today", hint: "Today's tasks, anything overdue, and what's coming up.", add: "Add a task for today…" },
+  { key: "month", scope: "monthly", label: "This month", icon: "month", hint: "Things to get done this month.", add: "Add a task for this month…" },
+  { key: "year", scope: "yearly", label: "This year", icon: "flag", hint: "Bigger things for the year.", add: "Add a task for this year…" },
+  { key: "done", label: "Done", icon: "done", hint: "Everything you've finished, filed by month.", add: "" },
 ];
 
-export default async function TodosPage() {
+function Row({ t, today }: { t: Todo; today: string }) {
+  return (
+    <li className="flex items-center gap-1 pr-1.5">
+      <form action={toggleTodo}>
+        <input type="hidden" name="id" value={t.id} />
+        <input type="hidden" name="done" value={String(t.done)} />
+        <button type="submit" aria-label={t.done ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`} className="flex h-12 w-12 items-center justify-center">
+          <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${t.done ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-neutral-600 hover:border-indigo-400"}`}>
+            {t.done && <Check size={14} strokeWidth={3} />}
+          </span>
+        </button>
+      </form>
+      <p className={`min-w-0 flex-1 py-3 text-sm leading-snug ${t.done ? "text-neutral-500 line-through" : "text-neutral-100"}`}>{t.title}</p>
+      <DueChip date={t.dueDate} today={today} done={t.done} />
+      <form action={deleteTodo}>
+        <input type="hidden" name="id" value={t.id} />
+        <button type="submit" aria-label={`Delete "${t.title}"`} className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-800 hover:text-red-400"><Trash2 size={15} /></button>
+      </form>
+    </li>
+  );
+}
+
+export default async function TodosPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   const user = await requireUser();
-  const rows = await db
-    .select()
-    .from(todos)
-    .where(eq(todos.userId, user.id))
-    .orderBy(asc(todos.done), asc(todos.dueDate));
+  const sp = await searchParams;
+  const today = todayISO();
+  const rows = await db.select().from(todos).where(eq(todos.userId, user.id)).orderBy(asc(todos.done), asc(todos.dueDate));
+
+  const view = VIEWS.find((x) => x.key === sp.v) ?? VIEWS[0];
+  const open = (s: TodoScope) => rows.filter((t) => t.scope === s && !t.done).length;
+  const nav: TabItem[] = VIEWS.map((x) => ({
+    key: x.key,
+    label: x.scope ? `${x.label}${open(x.scope) ? ` · ${open(x.scope)}` : ""}` : x.label,
+    icon: x.icon,
+    hint: x.hint,
+    href: `/todos?v=${x.key}`,
+  }));
+
+  let body: React.ReactNode;
+  if (view.scope) {
+    const scoped = rows.filter((t) => t.scope === view.scope);
+    const pending = scoped.filter((t) => !t.done);
+    const doneHere = scoped.filter((t) => t.done);
+    const overdue = pending.filter((t) => t.dueDate && t.dueDate < today);
+    const dueToday = pending.filter((t) => t.dueDate === today);
+    const upcoming = pending.filter((t) => t.dueDate && t.dueDate > today);
+    const undated = pending.filter((t) => !t.dueDate);
+    const doneToday = doneHere.filter((t) => (t.doneAt ? t.doneAt.toISOString().slice(0, 10) : t.dueDate) === today);
+    const dayTotal = dueToday.length + overdue.length + doneToday.length;
+    body = (
+      <div className="space-y-4">
+        <form action={createTodo} className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-1.5 pl-3 focus-within:border-indigo-500/60">
+          <Plus size={18} className="shrink-0 text-neutral-500" />
+          <input type="hidden" name="scope" value={view.scope} />
+          <input name="title" required maxLength={300} placeholder={view.add} aria-label={view.add} className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-neutral-100 placeholder:text-neutral-500 focus:outline-none sm:text-sm" />
+          <input type="date" name="dueDate" defaultValue={view.scope === "daily" ? today : ""} aria-label="Due date" className="hidden rounded-lg border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-300 sm:block" />
+          <button type="submit" className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-500">Add</button>
+        </form>
+
+        {view.scope === "daily" && dayTotal > 0 && <ListProgress done={doneToday.length} total={dayTotal} label="done today" />}
+        {view.scope !== "daily" && scoped.length > 0 && <ListProgress done={doneHere.length} total={scoped.length} />}
+
+        {pending.length === 0 && doneHere.length === 0 && <EmptyState title="Nothing here yet" subtitle="Add your first task above." />}
+        {pending.length === 0 && doneHere.length > 0 && <p className="rounded-2xl border border-emerald-800/40 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-200">All clear. Everything here is done.</p>}
+
+        {overdue.length > 0 && <ListGroup title="Overdue" count={overdue.length} tone="alert"><RowList>{overdue.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
+        {dueToday.length > 0 && <ListGroup title="Today" count={dueToday.length} tone="accent"><RowList>{dueToday.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
+        {upcoming.length > 0 && <ListGroup title="Coming up" count={upcoming.length}><RowList>{upcoming.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
+        {undated.length > 0 && <ListGroup title="Anytime" count={undated.length}><RowList>{undated.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
+        {doneHere.length > 0 && (
+          <ListGroup title="Done" count={doneHere.length} tone="good" collapsible hint="tap to show">
+            <RowList>{doneHere.slice(0, 30).map((t) => <Row key={t.id} t={t} today={today} />)}</RowList>
+            {doneHere.length > 30 && <p className="mt-2 text-xs text-neutral-500">Showing the latest 30. The Done tab has them all.</p>}
+          </ListGroup>
+        )}
+      </div>
+    );
+  } else {
+    const done = rows.filter((t) => t.done).sort((a, b) => ((b.doneAt?.toISOString() ?? b.dueDate ?? "") > (a.doneAt?.toISOString() ?? a.dueDate ?? "") ? 1 : -1));
+    const when = (t: Todo) => t.doneAt?.toISOString().slice(0, 10) ?? t.dueDate ?? today;
+    body = done.length === 0 ? (
+      <EmptyState title="Nothing finished yet" subtitle="Ticked tasks are filed here by month." />
+    ) : (
+      <div className="space-y-2">
+        {groupBy(done, (t) => when(t).slice(0, 7)).map(([k, list], i) => (
+          <Folder key={k} title={monthLabel(when(list[0]))} count={list.length} latest={list[0].title} open={i === 0} tint="bg-emerald-500/15 text-emerald-200">
+            <RowList>{list.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList>
+          </Folder>
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div>
-      <PageHeader
-        image={photoUrl("todos")} title="To-Dos" subtitle="Daily, monthly, and yearly — one place to see it all." />
-
-      <Card className="mb-6">
-        <form action={createTodo} className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
-          <Input name="title" placeholder="What needs doing?" required />
-          <Select name="scope" defaultValue="daily">
-            {SCOPES.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-          <Input type="date" name="dueDate" defaultValue={todayISO()} />
-          <Button type="submit">Add</Button>
-        </form>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {SCOPES.map(({ key, label }) => {
-          const items = rows.filter((t) => t.scope === key);
-          return (
-            <div key={key}>
-              <h2 className="mb-3 text-sm font-medium text-neutral-300">{label}</h2>
-              {items.length === 0 ? (
-                <EmptyState title={`No ${label.toLowerCase()} to-dos`} />
-              ) : (
-                <ul className="space-y-2">
-                  {items.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900/50 px-3 py-2"
-                    >
-                      <form action={toggleTodo}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <input type="hidden" name="done" value={String(t.done)} />
-                        <button type="submit" aria-label="toggle">
-                          <span
-                            className={`flex h-5 w-5 items-center justify-center rounded border ${
-                              t.done ? "border-indigo-500 bg-indigo-500 text-white" : "border-neutral-600"
-                            }`}
-                          >
-                            {t.done && "✓"}
-                          </span>
-                        </button>
-                      </form>
-                      <div className="min-w-0 flex-1">
-                        <p className={`truncate text-sm ${t.done ? "text-neutral-500 line-through" : "text-neutral-200"}`}>
-                          {t.title}
-                        </p>
-                        {t.dueDate && <p className="text-xs text-neutral-500">{formatDate(t.dueDate)}</p>}
-                      </div>
-                      <form action={deleteTodo}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <button type="submit" className="text-xs text-red-500 hover:text-red-400">
-                          ×
-                        </button>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader image={photoUrl("todos")} title="To-Dos" subtitle="Daily, monthly and yearly tasks, sorted by what needs you first." />
+      <TabNav tabs={nav} active={view.key} />
+      {body}
+      <TabFooter tabs={nav} active={view.key} />
     </div>
   );
 }

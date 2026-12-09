@@ -8,11 +8,15 @@ import { addDaysISO, todayISO } from "@/lib/utils";
 import { computeStreaks } from "@/lib/streaks";
 import { DayHeatmap } from "@/components/charts/DayHeatmap";
 import { photoUrl } from "@/lib/images";
+import { Check, Flame, Plus } from "lucide-react";
+import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
+import { ListGroup, ListProgress, RowList } from "@/components/Lists";
 
 const DAYS_BACK = 70;
 const HEATMAP_DAYS = 182; // ~26 weeks
 
-export default async function HabitsPage() {
+export default async function HabitsPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+  const sp = await searchParams;
   const user = await requireUser();
   const today = todayISO();
 
@@ -55,105 +59,122 @@ export default async function HabitsPage() {
   // build last DAYS_BACK day columns (oldest -> newest)
   const days: string[] = Array.from({ length: DAYS_BACK }, (_, i) => addDaysISO(today, i - (DAYS_BACK - 1)));
 
-  return (
-    <div>
-      <PageHeader
-        image={photoUrl("habits")} title="Habits" subtitle="Small consistent actions, tracked daily." />
+  const doneToday = habitsWithData.filter((h) => h.logDates.has(today)).length;
+  const VIEWS: Omit<TabItem, "href">[] = [
+    { key: "today", label: habitsWithData.length ? `Today · ${doneToday}/${habitsWithData.length}` : "Today", icon: "today", hint: "Tick off today's habits. Streaks update as you go." },
+    { key: "insights", label: "Insights", icon: "insights", hint: "Your consistency over 26 weeks and each habit's last 10 weeks." },
+    { key: "add", label: "Add", icon: "add", hint: "Start a new habit." },
+    { key: "manage", label: "Manage", icon: "manage", hint: "Archive habits you've finished with, or delete them." },
+  ];
+  const view = VIEWS.some((x) => x.key === sp.v) ? sp.v! : "today";
+  const nav: TabItem[] = VIEWS.map((x) => ({ ...x, href: `/habits?v=${x.key}` }));
+  const week = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6));
 
-      <Card className="mb-6">
-        <form action={createHabit} className="space-y-3">
-          <Input name="name" placeholder="Habit name (e.g. Read 20 minutes)" required />
-          <Textarea name="description" placeholder="Notes (optional)" rows={2} />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Select name="frequency" defaultValue="daily">
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-            </Select>
-            <Input type="number" name="targetPerWeek" defaultValue={7} min={1} max={7} placeholder="Times / week" />
-            <input type="color" name="color" defaultValue="#6366f1" className="h-10 w-full rounded-lg border border-neutral-700 bg-neutral-800" />
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit">Add habit</Button>
-          </div>
+  const row = ({ habit, logDates, current }: (typeof habitsWithData)[number]) => {
+    const loggedToday = logDates.has(today);
+    return (
+      <li key={habit.id} className="flex items-center gap-3 px-3 py-2.5">
+        <form action={toggleTodayLog}>
+          <input type="hidden" name="habitId" value={habit.id} />
+          <input type="hidden" name="isLogged" value={String(loggedToday)} />
+          <button type="submit" aria-pressed={loggedToday} aria-label={loggedToday ? `Undo ${habit.name}` : `Mark ${habit.name} done`} className="flex h-11 w-11 items-center justify-center rounded-full border-2 transition" style={{ borderColor: habit.color, backgroundColor: loggedToday ? habit.color : "transparent" }}>
+            {loggedToday && <Check size={18} strokeWidth={3} className="text-neutral-950" />}
+          </button>
         </form>
-      </Card>
-
-      {habitsWithData.length > 0 && (
-        <Card className="mb-6">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-medium text-neutral-300">Consistency — last 26 weeks</h2>
-            <div className="flex gap-4 text-xs text-neutral-400">
-              <span>
-                <span className="font-semibold text-neutral-100">{avg30}%</span> avg, last 30 days
-              </span>
-              <span>
-                <span className="font-semibold text-neutral-100">{perfectDays}</span> perfect days
-              </span>
-            </div>
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm font-medium leading-snug ${loggedToday ? "text-neutral-400" : "text-neutral-50"}`}>{habit.name}</p>
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="flex gap-0.5">{week.map((d) => <span key={d} title={d} className="h-1.5 w-4 rounded-full" style={{ backgroundColor: logDates.has(d) ? habit.color : "rgba(255,255,255,0.08)" }} />)}</div>
+            <span className="text-[11px] text-neutral-500">{habit.targetPerWeek}×/week</span>
           </div>
-          <DayHeatmap cells={heatCells} emptyLabel="none" />
+        </div>
+        {current > 0 && <span className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-orange-300"><Flame size={13} />{current}</span>}
+      </li>
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader image={photoUrl("habits")} title="Habits" subtitle="Small consistent actions, tracked daily." />
+      <TabNav tabs={nav} active={view} />
+
+      {view === "today" && (
+        habitsWithData.length === 0 ? <EmptyState title="No habits yet" subtitle="Open the Add tab to start your first streak." /> : (
+          <div className="space-y-4">
+            <ListProgress done={doneToday} total={habitsWithData.length} label="done today" />
+            {doneToday < habitsWithData.length && <ListGroup title="To do today" count={habitsWithData.length - doneToday} tone="accent"><RowList>{habitsWithData.filter((h) => !h.logDates.has(today)).map(row)}</RowList></ListGroup>}
+            {doneToday > 0 && <ListGroup title="Done today" count={doneToday} tone="good" collapsible open={doneToday === habitsWithData.length}><RowList>{habitsWithData.filter((h) => h.logDates.has(today)).map(row)}</RowList></ListGroup>}
+          </div>
+        )
+      )}
+
+      {view === "insights" && (
+        habitsWithData.length === 0 ? <EmptyState title="No habits yet" subtitle="Insights appear once you track a habit." /> : (
+          <div className="space-y-4">
+            <Card>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-medium text-neutral-300">Consistency, last 26 weeks</h2>
+                <div className="flex gap-4 text-xs text-neutral-400">
+                  <span><span className="font-semibold text-neutral-100">{avg30}%</span> avg, last 30 days</span>
+                  <span><span className="font-semibold text-neutral-100">{perfectDays}</span> perfect days</span>
+                </div>
+              </div>
+              <DayHeatmap cells={heatCells} emptyLabel="none" />
+            </Card>
+            <ListGroup title="Each habit, last 10 weeks">
+              <RowList>
+                {habitsWithData.map(({ habit, logDates, current, longest }) => (
+                  <li key={habit.id} className="px-3 py-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-neutral-100"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: habit.color }} /><span className="truncate">{habit.name}</span></p>
+                      <span className="shrink-0 text-[11px] text-neutral-500">streak {current} · best {longest}</span>
+                    </div>
+                    <div className="mt-2 grid grid-flow-col grid-rows-7 justify-start gap-[3px]">
+                      {days.map((d) => <div key={d} title={d} className="h-3 w-3 rounded-sm" style={{ backgroundColor: logDates.has(d) ? habit.color : "rgba(255,255,255,0.06)" }} />)}
+                    </div>
+                  </li>
+                ))}
+              </RowList>
+            </ListGroup>
+          </div>
+        )
+      )}
+
+      {view === "add" && (
+        <Card>
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-100"><Plus size={15} /> New habit</h2>
+          <form action={createHabit} className="space-y-3">
+            <Input name="name" placeholder="Habit name (e.g. Read 20 minutes)" required />
+            <Textarea name="description" placeholder="Notes (optional)" rows={2} />
+            <div className="grid grid-cols-3 gap-3">
+              <label className="text-xs text-neutral-400">How often<Select name="frequency" defaultValue="daily" className="mt-1"><option value="daily">Daily</option><option value="weekly">Weekly</option></Select></label>
+              <label className="text-xs text-neutral-400">Times a week<Input type="number" name="targetPerWeek" defaultValue={7} min={1} max={7} className="mt-1" /></label>
+              <label className="text-xs text-neutral-400">Colour<input type="color" name="color" defaultValue="#6366f1" className="mt-1 h-10 w-full rounded-lg border border-neutral-700 bg-neutral-800" /></label>
+            </div>
+            <Button type="submit" className="h-11 w-full sm:w-auto">Add habit</Button>
+          </form>
         </Card>
       )}
 
-      {habitsWithData.length === 0 ? (
-        <EmptyState title="No habits yet" subtitle="Add one above to start building your streak." />
-      ) : (
-        <div className="space-y-3">
-          {habitsWithData.map(({ habit, logDates, current, longest }) => {
-            const loggedToday = logDates.has(today);
-            return (
-              <Card key={habit.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: habit.color }} />
-                      <span className="font-medium text-neutral-100">{habit.name}</span>
-                    </div>
-                    {habit.description && <p className="mt-1 text-sm text-neutral-500">{habit.description}</p>}
-                    <p className="mt-1 text-xs text-neutral-500">
-                      🔥 {current}-day streak &middot; best {longest} &middot; target {habit.targetPerWeek}x/week
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <form action={toggleTodayLog}>
-                      <input type="hidden" name="habitId" value={habit.id} />
-                      <input type="hidden" name="isLogged" value={String(loggedToday)} />
-                      <Button type="submit" variant={loggedToday ? "primary" : "ghost"}>
-                        {loggedToday ? "Done today ✓" : "Mark today"}
-                      </Button>
-                    </form>
-                    <form action={archiveHabit}>
-                      <input type="hidden" name="id" value={habit.id} />
-                      <button className="text-xs text-neutral-500 hover:text-neutral-300" type="submit">
-                        archive
-                      </button>
-                    </form>
-                    <form action={deleteHabit}>
-                      <input type="hidden" name="id" value={habit.id} />
-                      <button className="text-xs text-red-500 hover:text-red-400" type="submit">
-                        delete
-                      </button>
-                    </form>
-                  </div>
+      {view === "manage" && (
+        habitsWithData.length === 0 ? <EmptyState title="Nothing to manage yet" /> : (
+          <RowList>
+            {habitsWithData.map(({ habit }) => (
+              <li key={habit.id} className="flex min-h-12 items-center gap-2 px-3 py-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: habit.color }} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-neutral-100">{habit.name}</p>
+                  {habit.description && <p className="truncate text-[11px] text-neutral-500">{habit.description}</p>}
                 </div>
-
-                <div className="mt-4 flex flex-wrap gap-[3px]">
-                  {days.map((d) => (
-                    <div
-                      key={d}
-                      title={d}
-                      className="h-3 w-3 rounded-sm"
-                      style={{
-                        backgroundColor: logDates.has(d) ? habit.color : "rgba(255,255,255,0.06)",
-                      }}
-                    />
-                  ))}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+                <form action={archiveHabit}><input type="hidden" name="id" value={habit.id} /><button type="submit" className="h-9 rounded-lg px-2.5 text-xs text-neutral-300 hover:bg-neutral-800">Archive</button></form>
+                <form action={deleteHabit}><input type="hidden" name="id" value={habit.id} /><button type="submit" className="h-9 rounded-lg px-2.5 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-red-400">Delete</button></form>
+              </li>
+            ))}
+          </RowList>
+        )
       )}
+
+      <TabFooter tabs={nav} active={view} />
     </div>
   );
 }

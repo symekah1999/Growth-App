@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ArrowRight, Ban, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
 import { db } from "@/db";
 import { habitLogs, habits, todos } from "@/db/schema";
 import { todontLogs, todonts } from "@/db/schema-life";
@@ -13,6 +13,7 @@ import { DEFAULT_END, DEFAULT_START, loadChallenge, nairobiHour, nairobiToday, p
 import { currentPlan, loadYear, yearInfo } from "@/lib/year";
 import { addDaysISO, formatDate, todayISO } from "@/lib/utils";
 import { Card, Input } from "@/components/ui";
+import { Segments, type Segment } from "@/components/Present";
 import { addTodoToday, logTodontToday, toggleCheckToday, toggleHabitToday, toggleTodoToday } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -129,97 +130,71 @@ export default async function TodayPage() {
         </Link>
       </Card>
 
-      {data && (
-        <Card>
-          <H2 href="/challenge?tab=today" linkLabel={`${score}/7`}>The 7 points</H2>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {DAILY_CHECKS.map((c) => (
-              <form key={c.key} action={toggleCheckToday}>
-                <input type="hidden" name="key" value={c.key} />
-                <button type="submit" aria-pressed={!!checks[c.key]} className={`flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm active:bg-neutral-800 ${checks[c.key] ? "border-emerald-800/60 bg-emerald-500/10 text-neutral-200" : "border-neutral-800 text-neutral-200"}`}>
-                  {checks[c.key] ? <CheckCircle2 size={19} className="shrink-0 text-emerald-400" /> : <Circle size={19} className="shrink-0 text-neutral-600" />}
-                  <span className="flex-1">{c.label}</span>
-                </button>
-              </form>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {tdItems && tdItems.length > 0 && (
-        <Card>
-          <H2 href="/todont" linkLabel={`${[...tdState.values()].filter(Boolean).length}/${tdItems.length} held`}><span className="flex items-center gap-1.5"><Ban size={14} className="text-red-400" /> To-don&apos;ts</span></H2>
-          <ul className="space-y-1.5">
-            {tdItems.map((t) => {
-              const st = tdState.get(t.id);
-              return (
-                <li key={t.id} className="flex items-center gap-2 rounded-lg border border-neutral-800 px-3 py-1.5">
-                  <p className={`min-w-0 flex-1 text-sm ${st === true ? "text-neutral-400" : "text-neutral-100"}`}>{t.text}</p>
-                  {(["held", "slipped"] as const).map((s) => {
-                    const on = s === "held" ? st === true : st === false;
-                    return (
-                      <form key={s} action={logTodontToday}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <input type="hidden" name="status" value={s} />
-                        <button type="submit" aria-label={s === "held" ? "Held the line" : "Slipped"} aria-pressed={on} className={`flex h-10 w-10 items-center justify-center rounded-lg border ${on ? (s === "held" ? "border-emerald-600 bg-emerald-500/25 text-emerald-100" : "border-red-700 bg-red-500/25 text-red-100") : "border-neutral-800 text-neutral-500"}`}>
-                          {s === "held" ? <Check size={16} /> : <X size={16} />}
-                        </button>
-                      </form>
-                    );
-                  })}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-
-      {habitRows.length > 0 && (
-        <Card>
-          <H2 href="/habits" linkLabel={`${habitsDone}/${habitRows.length}`}>Habits</H2>
-          <ul className="space-y-1.5">
-            {habitRows.map((h) => {
-              const done = logged.has(h.id);
-              return (
-                <li key={h.id}>
-                  <form action={toggleHabitToday}>
-                    <input type="hidden" name="habitId" value={h.id} />
-                    <input type="hidden" name="isLogged" value={String(done)} />
-                    <button type="submit" aria-pressed={done} className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-left text-sm active:bg-neutral-800">
-                      {done ? <CheckCircle2 size={19} className="shrink-0 text-emerald-400" /> : <Circle size={19} className="shrink-0 text-neutral-600" />}
-                      <span className={done ? "text-neutral-500 line-through" : "text-neutral-100"}>{h.name}</span>
-                    </button>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-
-      <Card>
-        <H2 href="/todos" linkLabel={todoRows.length ? `${todosDone}/${todoRows.length}` : "All to-dos"}>To-dos today</H2>
-        {todoRows.length > 0 && (
-          <ul className="mb-2 space-y-1.5">
-            {todoRows.map((t) => (
-              <li key={t.id}>
-                <form action={toggleTodoToday}>
-                  <input type="hidden" name="id" value={t.id} />
-                  <input type="hidden" name="done" value={String(t.done)} />
-                  <button type="submit" aria-pressed={t.done} className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-left text-sm active:bg-neutral-800">
-                    {t.done ? <CheckCircle2 size={19} className="shrink-0 text-emerald-400" /> : <Circle size={19} className="shrink-0 text-neutral-600" />}
-                    <span className={t.done ? "text-neutral-500 line-through" : "text-neutral-100"}>{t.title}</span>
-                  </button>
-                </form>
+      {(() => {
+        const rowCls = "flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm active:bg-neutral-800/60";
+        const tick = (on: boolean) => on ? <CheckCircle2 size={21} className="shrink-0 text-emerald-400" /> : <Circle size={21} className="shrink-0 text-neutral-600" />;
+        const list = (children: React.ReactNode) => <ul className="divide-y divide-neutral-800/80 overflow-hidden rounded-xl border border-neutral-800/80">{children}</ul>;
+        const heldN = [...tdState.values()].filter(Boolean).length;
+        const segs: Segment[] = [];
+        if (data) segs.push({
+          key: "points", label: "7 points", badge: `${score}/7`, done: score >= 7,
+          content: <>{list(DAILY_CHECKS.map((c) => (
+            <li key={c.key}><form action={toggleCheckToday}><input type="hidden" name="key" value={c.key} />
+              <button type="submit" aria-pressed={!!checks[c.key]} className={rowCls}>{tick(!!checks[c.key])}<span className={`flex-1 ${checks[c.key] ? "text-neutral-500" : "text-neutral-100"}`}>{c.label}</span></button>
+            </form></li>
+          )))}<Link href="/challenge?tab=today" className="mt-2 block px-1 text-xs text-neutral-500 hover:text-neutral-300">Open the challenge day →</Link></>,
+        });
+        if (habitRows.length) segs.push({
+          key: "habits", label: "Habits", badge: `${habitsDone}/${habitRows.length}`, done: habitsDone >= habitRows.length,
+          content: <>{list(habitRows.map((h) => {
+            const done = logged.has(h.id);
+            return (
+              <li key={h.id}><form action={toggleHabitToday}><input type="hidden" name="habitId" value={h.id} /><input type="hidden" name="isLogged" value={String(done)} />
+                <button type="submit" aria-pressed={done} className={rowCls}>{tick(done)}<span className={done ? "text-neutral-500 line-through" : "text-neutral-100"}>{h.name}</span></button>
+              </form></li>
+            );
+          }))}<Link href="/habits" className="mt-2 block px-1 text-xs text-neutral-500 hover:text-neutral-300">All habits and streaks →</Link></>,
+        });
+        if (tdItems && tdItems.length) segs.push({
+          key: "todont", label: "To-don'ts", badge: `${heldN}/${tdItems.length}`, done: heldN >= tdItems.length,
+          content: <>{list(tdItems.map((t) => {
+            const st = tdState.get(t.id);
+            return (
+              <li key={t.id} className="flex min-h-12 items-center gap-2 px-3 py-1.5">
+                <p className={`min-w-0 flex-1 text-sm leading-snug ${st === true ? "text-neutral-500" : "text-neutral-100"}`}>{t.text}</p>
+                {(["held", "slipped"] as const).map((x) => {
+                  const on = x === "held" ? st === true : st === false;
+                  return (
+                    <form key={x} action={logTodontToday}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="status" value={x} />
+                      <button type="submit" aria-label={x === "held" ? "Held the line" : "Slipped"} aria-pressed={on} className={`flex h-10 w-10 items-center justify-center rounded-full border ${on ? (x === "held" ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-red-500 bg-red-500 text-white") : "border-neutral-700 text-neutral-500"}`}>
+                        {x === "held" ? <Check size={16} strokeWidth={2.5} /> : <X size={16} strokeWidth={2.5} />}
+                      </button>
+                    </form>
+                  );
+                })}
               </li>
-            ))}
-          </ul>
-        )}
-        <form action={addTodoToday} className="flex gap-2">
-          <Input name="title" maxLength={200} placeholder="Add a to-do for today" />
-          <button type="submit" aria-label="Add" className="flex h-10 w-11 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-900"><Plus size={17} /></button>
-        </form>
-      </Card>
+            );
+          }))}<Link href="/todont" className="mt-2 block px-1 text-xs text-neutral-500 hover:text-neutral-300">To-don&apos;t list and history →</Link></>,
+        });
+        segs.push({
+          key: "todos", label: "To-dos", badge: todoRows.length ? `${todosDone}/${todoRows.length}` : "+", done: todoRows.length > 0 && todosDone >= todoRows.length,
+          content: (
+            <div className="space-y-2">
+              {todoRows.length > 0 && list(todoRows.map((t) => (
+                <li key={t.id}><form action={toggleTodoToday}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="done" value={String(t.done)} />
+                  <button type="submit" aria-pressed={t.done} className={rowCls}>{tick(t.done)}<span className={t.done ? "text-neutral-500 line-through" : "text-neutral-100"}>{t.title}</span></button>
+                </form></li>
+              )))}
+              <form action={addTodoToday} className="flex gap-2">
+                <Input name="title" maxLength={200} placeholder="Add a to-do for today" />
+                <button type="submit" aria-label="Add" className="flex h-10 w-11 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-900"><Plus size={17} /></button>
+              </form>
+              <Link href="/todos" className="block px-1 text-xs text-neutral-500 hover:text-neutral-300">All to-dos →</Link>
+            </div>
+          ),
+        });
+        return <Segments id="today-lists" title="Today's lists" items={segs} />;
+      })()}
 
       <div className="grid grid-cols-2 gap-2 text-sm">
         {pillarsToday !== null && <Link href="/challenge?tab=pillars" className="rounded-xl border border-neutral-800 px-4 py-3 text-neutral-300 active:bg-neutral-800"><span className="block text-lg font-semibold text-neutral-50">{pillarsToday}/10</span>pillars today</Link>}

@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays, ClipboardCheck, Compass, Crown,
-  Eye, Flag, Gem, Shield, Flame, Users, LifeBuoy, Scale, Mountain, Gauge, LayoutGrid, ListChecks, Map as MapIcon, PawPrint, ScrollText, Sparkles, Sun, Target, X,
+  Eye, Flag, Gem, Plus, History, Settings2, CheckCheck, CalendarRange, LineChart, Lightbulb, Shield, Flame, Users, LifeBuoy, Scale, Mountain, Gauge, LayoutGrid, ListChecks, Map as MapIcon, PawPrint, ScrollText, Sparkles, Sun, Target, X,
 } from "lucide-react";
 
 const ICONS = {
   today: Sun, rules: ListChecks, keepup: CalendarCheck, plan: ScrollText, review: ClipboardCheck,
   scorecard: Gauge, proverbs: BookOpen, pillars: Crown, wild: PawPrint, guide: Compass, recap: BarChart3,
-  vision: Eye, goals: Target, quarters: MapIcon, bucket: Sparkles, checkins: CalendarDays, flag: Flag, live: Gem, shield: Shield, flame: Flame, users: Users, lifebuoy: LifeBuoy, scale: Scale, mountain: Mountain, hub: LayoutGrid,
+  vision: Eye, goals: Target, quarters: MapIcon, bucket: Sparkles, checkins: CalendarDays, flag: Flag, live: Gem, shield: Shield, flame: Flame, users: Users, lifebuoy: LifeBuoy, scale: Scale, mountain: Mountain, hub: LayoutGrid, add: Plus, history: History, manage: Settings2, done: CheckCheck, month: CalendarRange, insights: LineChart, ideas: Lightbulb,
 } as const;
 
 export type TabIcon = keyof typeof ICONS;

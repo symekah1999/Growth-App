@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 export async function createHabit(formData: FormData) {
   const user = await requireUser();
@@ -18,6 +19,7 @@ export async function createHabit(formData: FormData) {
 
   await db.insert(habits).values({ userId: user.id, name, description, frequency, targetPerWeek, color });
   revalidatePath("/habits");
+  redirect("/habits?v=today&saved=1");
 }
 
 export async function toggleTodayLog(formData: FormData) {

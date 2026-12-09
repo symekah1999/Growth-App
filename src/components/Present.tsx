@@ -178,3 +178,51 @@ export function SectionTitle({ title, meta, href }: { title: string; meta?: stri
     </div>
   );
 }
+
+export type Segment = { key: string; label: string; badge?: string; done?: boolean; content: ReactNode };
+
+/**
+ * One card, several lists: a segmented switcher shows one list at a time instead of stacking
+ * them. Opens on the first list that still has something to do, and remembers your choice.
+ */
+export function Segments({ id, items, title, link }: { id: string; items: Segment[]; title?: string; link?: ReactNode }) {
+  const firstOpen = items.find((s) => !s.done)?.key ?? items[0]?.key;
+  const [cur, setCur] = useState(firstOpen);
+  useEffect(() => {
+    const saved = store.get(`seg:${id}`);
+    if (saved && items.some((s) => s.key === saved)) setCur(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  const pick = (k: string) => { setCur(k); store.set(`seg:${id}`, k); };
+  const active = items.find((s) => s.key === cur) ?? items[0];
+  if (!active) return null;
+  return (
+    <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50">
+      {(title || link) && (
+        <div className="flex items-center justify-between gap-2 px-4 pt-3">
+          {title && <h2 className="text-sm font-semibold text-neutral-100">{title}</h2>}
+          {link}
+        </div>
+      )}
+      <div role="tablist" aria-label={title ?? "Lists"} className="m-2 grid gap-1 rounded-xl bg-neutral-950/70 p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((s) => {
+          const on = s.key === active.key;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => pick(s.key)}
+              className={`flex min-h-10 min-w-0 flex-col items-center justify-center rounded-lg px-1 text-[11px] font-medium leading-tight transition sm:flex-row sm:gap-1.5 sm:text-xs ${on ? "bg-neutral-800 text-neutral-50 shadow-sm" : "text-neutral-500 hover:text-neutral-200"}`}
+            >
+              <span className="truncate">{s.label}</span>
+              {s.badge && <span className={`tabular-nums ${s.done ? "text-emerald-400" : on ? "text-indigo-300" : "text-neutral-600"}`}>{s.done ? "✓" : s.badge}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" key={active.key} className="slide-in-right px-2 pb-2">{active.content}</div>
+    </section>
+  );
+}

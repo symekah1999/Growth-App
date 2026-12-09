@@ -3,6 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { db } from "@/db";
 import { todontLogs, todonts } from "@/db/schema-life";
 import { TODONT_CATEGORIES, TODONT_SUGGESTIONS } from "@/db/seed-data/life";
@@ -11,9 +12,15 @@ import { nairobiToday } from "@/lib/challenge";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
-const done = (hash = "") => {
+/** Back to the page and tab the form was sent from. */
+const done = async (hash = "") => {
   revalidatePath("/todont");
-  redirect(`/todont${hash}`);
+  let back = "/todont";
+  try {
+    const ref = new URL((await headers()).get("referer") ?? "");
+    if (ref.pathname === "/todont") back = `/todont${ref.search}`;
+  } catch { /* no referer */ }
+  redirect(`${back}${hash}`);
 };
 
 export async function addTodont(fd: FormData) {
@@ -22,7 +29,8 @@ export async function addTodont(fd: FormData) {
   if (!text) return;
   const category = TODONT_CATEGORIES.some((c) => c.key === str(fd, "category")) ? str(fd, "category") : "life";
   await db.insert(todonts).values({ userId: user.id, text, why: str(fd, "why"), instead: str(fd, "instead"), category });
-  done("#today");
+  revalidatePath("/todont");
+  redirect("/todont?v=today&saved=1");
 }
 
 export async function addSuggestedTodont(fd: FormData) {
@@ -30,7 +38,7 @@ export async function addSuggestedTodont(fd: FormData) {
   const s = TODONT_SUGGESTIONS.find((x) => x.key === str(fd, "key"));
   if (!s) return;
   await db.insert(todonts).values({ userId: user.id, text: s.text, why: s.why, instead: s.instead, category: s.category });
-  done("#suggestions");
+  await done("#suggestions");
 }
 
 /** Held or slipped for a day. Tapping the same status again clears it. */
@@ -53,7 +61,7 @@ export async function logTodont(fd: FormData) {
       .values({ userId: user.id, todontId: id, day, held, note })
       .onConflictDoUpdate({ target: [todontLogs.userId, todontLogs.todontId, todontLogs.day], set: { held, note, updatedAt: new Date() } });
   }
-  done(`#t-${id}`);
+  await done(`#t-${id}`);
 }
 
 export async function toggleTodontActive(fd: FormData) {
@@ -62,7 +70,7 @@ export async function toggleTodontActive(fd: FormData) {
   const [row] = await db.select().from(todonts).where(and(eq(todonts.userId, user.id), eq(todonts.id, id)));
   if (!row) return;
   await db.update(todonts).set({ active: !row.active }).where(and(eq(todonts.userId, user.id), eq(todonts.id, id)));
-  done("#manage");
+  await done("#manage");
 }
 
 export async function deleteTodont(fd: FormData) {
@@ -70,7 +78,7 @@ export async function deleteTodont(fd: FormData) {
   const id = str(fd, "id", 64);
   await db.delete(todontLogs).where(and(eq(todontLogs.userId, user.id), eq(todontLogs.todontId, id)));
   await db.delete(todonts).where(and(eq(todonts.userId, user.id), eq(todonts.id, id)));
-  done("#manage");
+  await done("#manage");
 }
 
 /** One tap: turn an item from the challenge vice list into a to-don't. */
@@ -79,5 +87,5 @@ export async function addViceTodont(fd: FormData) {
   const vice = str(fd, "vice", 180);
   if (!vice) return;
   await db.insert(todonts).values({ userId: user.id, text: `Don't: ${vice}`, why: "On my 6-Month Challenge vice list.", instead: "", category: "life" });
-  done("#today");
+  await done("#today");
 }
