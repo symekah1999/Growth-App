@@ -6,6 +6,9 @@ import { MobileNav } from "@/components/MobileNav";
 import { QueueFlusher } from "@/components/QueueFlusher";
 import { CommandPalette, JumpButton } from "@/components/CommandPalette";
 import { DensityToggle } from "@/components/DensityToggle";
+import { Breadcrumbs, PageTransition, RouteTracker } from "@/components/NavChrome";
+import { Toaster } from "@/components/Toaster";
+import { Suspense } from "react";
 import { LogOut, Sprout } from "lucide-react";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -53,11 +56,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </form>
       </aside>
       <main className="min-w-0 flex-1 [overflow-x:clip] bg-[radial-gradient(ellipse_120%_60%_at_50%_-10%,rgba(99,102,241,0.08),transparent)]">
-        <div className="mx-auto max-w-6xl px-4 py-4 pb-24 sm:px-6 sm:py-5 md:pb-5 lg:px-8">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 py-4 pb-28 sm:px-6 sm:py-5 md:pb-8 lg:px-8"><Breadcrumbs /><PageTransition>{children}</PageTransition></div>
       </main>
       <ChatWidget />
       <QueueFlusher />
       <CommandPalette />
+      <RouteTracker />
+      <Suspense fallback={null}><Toaster /></Suspense>
     </div>
   );
 }

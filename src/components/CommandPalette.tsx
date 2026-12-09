@@ -40,9 +40,17 @@ const ALIASES: Record<string, string> = {
 
 type Item = { href: string; label: string; group: string; icon: (typeof NAV_SECTIONS)[number]["links"][number]["icon"]; hay: string };
 
-const ITEMS: Item[] = NAV_SECTIONS.flatMap((s) =>
-  s.links.map((l) => ({ ...l, group: s.label, hay: `${l.label} ${s.label} ${ALIASES[l.href] ?? ""}`.toLowerCase() })),
-);
+const ITEMS: Item[] = [
+  ...NAV_SECTIONS.filter((s) => s.href && s.key !== "today").map((s) => ({ href: s.href!, label: s.label, icon: s.icon, group: "Home", hay: `${s.label} home hub ${s.blurb}`.toLowerCase() })),
+  ...NAV_SECTIONS.flatMap((s) =>
+    s.links.map((l) => ({ href: l.href, label: l.label, icon: l.icon, group: s.label, hay: `${l.label} ${s.label} ${l.blurb ?? ""} ${ALIASES[l.href] ?? ""}`.toLowerCase() })),
+  ),
+];
+
+export const RECENT_KEY = "growth-os-recent";
+function readRecent(): string[] {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; }
+}
 
 /** Ctrl/Cmd+K quick-jump to any page, or search your own data. */
 export function CommandPalette() {
@@ -50,6 +58,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
+  const [recent, setRecent] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -70,6 +79,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (open) {
+      setRecent(readRecent());
       setQ("");
       setIdx(0);
       setTimeout(() => input.current?.focus(), 0);
@@ -78,8 +88,10 @@ export function CommandPalette() {
 
   const results = useMemo(() => {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return terms.length ? ITEMS.filter((i) => terms.every((t) => i.hay.includes(t))) : ITEMS;
-  }, [q]);
+    if (terms.length) return ITEMS.filter((i) => terms.every((t) => i.hay.includes(t)));
+    const rec = recent.map((h) => ITEMS.find((i) => i.href === h && i.group !== "Home")).filter(Boolean).slice(0, 5).map((i) => ({ ...i!, group: "Recent" }));
+    return [...rec, ...ITEMS.filter((i) => !rec.some((r) => r.href === i.href))];
+  }, [q, recent]);
 
   const searchRow = q.trim().length > 0;
   const total = results.length + (searchRow ? 1 : 0);
@@ -123,7 +135,7 @@ export function CommandPalette() {
         </div>
         <ul className="max-h-[50vh] overflow-y-auto p-1.5">
           {results.map((r, i) => (
-            <li key={r.href}>
+            <li key={`${r.group}-${r.href}`}>
               <button
                 type="button"
                 onMouseEnter={() => setIdx(i)}

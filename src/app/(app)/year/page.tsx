@@ -251,7 +251,7 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
                 </>
               )}
             </div>
-            <Button type="submit" className="h-11 w-full justify-center sm:w-auto">Save vision</Button>
+            <div className="sticky-save"><Button type="submit" className="h-11 w-full justify-center sm:w-auto">Save vision</Button></div>
           </form>
         </Card>
       )}

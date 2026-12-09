@@ -143,7 +143,7 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
               type="button"
               onClick={() => setOpen(true)}
               aria-label="All sections"
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-neutral-800 px-3 text-xs font-medium text-neutral-300 hover:bg-neutral-800 lg:hidden"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-neutral-800 px-3 text-xs font-medium text-neutral-300 hover:bg-neutral-800"
             >
               <LayoutGrid size={14} /> All
             </button>

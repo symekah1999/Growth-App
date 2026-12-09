@@ -124,7 +124,7 @@ export function PillarsTab({ rows, today, pillar, month, started, saved }: { row
               </span>
             </label>
           ))}
-          <Button type="submit" className="mt-2 h-11 w-full justify-center"><Check size={15} /> Save today</Button>
+          <div className="sticky-save"><Button type="submit" className="mt-2 h-11 w-full justify-center"><Check size={15} /> Save today</Button></div>
         </form>
         {overall > 0 && pct7(weakest.n) < 100 && (
           <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">

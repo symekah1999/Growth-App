@@ -172,7 +172,7 @@ export function Carousel({ children, size = "md", label }: { children: ReactNode
 /** A one-line section title used instead of the big photo header once you are inside a tab. */
 export function SectionTitle({ title, meta, href }: { title: string; meta?: string; href: string }) {
   return (
-    <div className="mb-1 flex items-baseline justify-between gap-3 pt-1">
+    <div className="mb-1 hidden items-baseline justify-between gap-3 pt-1 md:flex">
       <a href={href} className="truncate text-lg font-semibold text-neutral-50 hover:text-indigo-200">{title}</a>
       {meta && <span className="shrink-0 text-xs tabular-nums text-neutral-500">{meta}</span>}
     </div>

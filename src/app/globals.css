@@ -38,8 +38,10 @@ body {
 .tabbar-sticky {
   position: sticky;
   z-index: 20;
-  top: 0;
-  padding-top: env(safe-area-inset-top);
+  top: calc(3rem + env(safe-area-inset-top));
+}
+@media (min-width: 768px) {
+  .tabbar-sticky { top: 0; }
 }
 
 /* System map: glowing stem with data pulses travelling down it, and a faint HUD grid. */
@@ -72,4 +74,26 @@ body {
 .slide-in-left { animation: slide-in-left 0.28s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .slide-in-right, .slide-in-left { animation: none; }
+}
+
+/* Page entrance on navigation. */
+@keyframes page-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page-enter { animation: page-enter 0.22s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.sheet-up { animation: sheet-up 0.22s ease-out both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in 0.2s ease-out both; }
+
+/* Long forms keep their save button in reach: it sticks above the phone's bottom bar. */
+.sticky-save {
+  position: sticky;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 10;
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
+  background: linear-gradient(to top, rgb(10 10 10 / 0.95) 70%, transparent);
+}
+@media (min-width: 768px) {
+  .sticky-save { bottom: 0.75rem; background: none; }
 }

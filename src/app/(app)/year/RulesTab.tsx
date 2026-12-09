@@ -272,7 +272,7 @@ export async function RulesTab({ userId, age, yearDay, today, v, saved, h, bed, 
               <label className="block text-xs text-neutral-400">{hack.reflect}
                 <Textarea name="note" rows={3} maxLength={4000} defaultValue={mine?.note ?? ""} className="mt-1" />
               </label>
-              <Button type="submit" className="h-11 w-full justify-center sm:w-auto">{mine ? "Update reflection" : "Save reflection"}</Button>
+              <div className="sticky-save"><Button type="submit" className="h-11 w-full justify-center sm:w-auto">{mine ? "Update reflection" : "Save reflection"}</Button></div>
             </form>
           </Card>
 

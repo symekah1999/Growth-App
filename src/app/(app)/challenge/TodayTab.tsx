@@ -140,7 +140,7 @@ export function TodayTab({ plan, hasPlan, days, day, today, phase, st, saved, ot
           <label className="block text-xs text-neutral-400">Note (optional)
             <Textarea name="note" rows={2} maxLength={1000} defaultValue={row?.note ?? ""} className="mt-1" />
           </label>
-          <Button type="submit" className="h-11 w-full justify-center sm:w-auto">Save day</Button>
+          <div className="sticky-save"><Button type="submit" className="h-11 w-full justify-center sm:w-auto">Save day</Button></div>
         </form>
         <p className="mt-3 text-xs text-neutral-500">Aim for an average of 6. A run of 4s means the plan is too big: shrink it rather than quit.</p>
       </Card>

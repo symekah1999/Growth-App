@@ -197,7 +197,7 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
                 <label className="block text-xs text-[#9C8F74]">One lesson<input name="lesson" maxLength={1000} defaultValue={tonight?.lesson ?? ""} className={field} /></label>
                 <label className="block text-xs text-[#9C8F74]">One correction for tomorrow<input name="correction" maxLength={1000} defaultValue={tonight?.correction ?? ""} className={field} /></label>
               </div>
-              <GoldButton className="w-full sm:w-auto">{tonight ? "Update tonight's Tribunal" : "Close the day"}</GoldButton>
+              <div className="sticky-save"><GoldButton className="w-full sm:w-auto">{tonight ? "Update tonight's Tribunal" : "Close the day"}</GoldButton></div>
               <p className="text-[11px] text-[#9C8F74]">{RITE_NOTE}</p>
             </form>
           </Panel>
@@ -487,7 +487,7 @@ function WeeklyCouncil({ weeks, w, thisWeek, saved }: { weeks: Week[]; w?: strin
             );
           })}
           <label className="block text-xs text-[#9C8F74]">Notes from the Council<textarea name="note" rows={2} maxLength={2000} defaultValue={row?.note ?? ""} className={field} /></label>
-          <GoldButton className="w-full sm:w-auto">{row ? "Update the Council" : "Record the Council"}</GoldButton>
+          <div className="sticky-save"><GoldButton className="w-full sm:w-auto">{row ? "Update the Council" : "Record the Council"}</GoldButton></div>
         </form>
       </Panel>
 
