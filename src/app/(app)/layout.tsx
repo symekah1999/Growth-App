@@ -8,6 +8,7 @@ import { CommandPalette, JumpButton } from "@/components/CommandPalette";
 import { DensityToggle } from "@/components/DensityToggle";
 import { Breadcrumbs, PageTransition, RouteTracker } from "@/components/NavChrome";
 import { Toaster } from "@/components/Toaster";
+import { AppStatus, PullToRefresh } from "@/components/Mobile";
 import { Suspense } from "react";
 import { LogOut, Sprout } from "lucide-react";
 
@@ -62,6 +63,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <QueueFlusher />
       <CommandPalette />
       <RouteTracker />
+      <PullToRefresh />
+      <AppStatus />
       <Suspense fallback={null}><Toaster /></Suspense>
     </div>
   );

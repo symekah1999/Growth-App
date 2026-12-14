@@ -12,8 +12,9 @@ import { requireUser } from "@/lib/auth";
 import { DEFAULT_END, DEFAULT_START, loadChallenge, nairobiHour, nairobiToday, phaseInfo, ritualStreak } from "@/lib/challenge";
 import { currentPlan, loadYear, yearInfo } from "@/lib/year";
 import { addDaysISO, formatDate, todayISO } from "@/lib/utils";
-import { Card, Input } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { Segments, type Segment } from "@/components/Present";
+import { Toggle, VoiceField } from "@/components/Mobile";
 import { activityFor, agentState } from "@/lib/agent";
 import { hhmm } from "@/lib/google";
 import { addTodoToday, logTodontToday, toggleCheckToday, toggleHabitToday, toggleTodoToday } from "./actions";
@@ -170,13 +171,16 @@ export default async function TodayPage() {
         const tick = (on: boolean) => on ? <CheckCircle2 size={21} className="shrink-0 text-emerald-400" /> : <Circle size={21} className="shrink-0 text-neutral-600" />;
         const list = (children: React.ReactNode) => <ul className="divide-y divide-neutral-800/80 overflow-hidden rounded-xl border border-neutral-800/80">{children}</ul>;
         const heldN = [...tdState.values()].filter(Boolean).length;
+        const tog = (action: (fd: FormData) => Promise<void>, fields: Record<string, string>, intent: string, pressed: boolean, label: string) => (
+          <Toggle action={action} fields={fields} intent={intent} pressed={pressed} className={rowCls}
+            on={<>{tick(true)}<span className="flex-1 text-neutral-500 line-through">{label}</span></>}
+            off={<>{tick(false)}<span className="flex-1 text-neutral-100">{label}</span></>} />
+        );
         const segs: Segment[] = [];
         if (data) segs.push({
           key: "points", label: "7 points", badge: `${score}/7`, done: score >= 7,
           content: <>{list(DAILY_CHECKS.map((c) => (
-            <li key={c.key}><form action={toggleCheckToday}><input type="hidden" name="key" value={c.key} />
-              <button type="submit" aria-pressed={!!checks[c.key]} className={rowCls}>{tick(!!checks[c.key])}<span className={`flex-1 ${checks[c.key] ? "text-neutral-500" : "text-neutral-100"}`}>{c.label}</span></button>
-            </form></li>
+            <li key={c.key}>{tog(toggleCheckToday, { key: c.key }, "today-check", !!checks[c.key], c.label)}</li>
           )))}<Link href="/challenge?tab=today" className="mt-2 block px-1 text-xs text-neutral-500 hover:text-neutral-300">Open the challenge day →</Link></>,
         });
         if (habitRows.length) segs.push({
@@ -184,9 +188,7 @@ export default async function TodayPage() {
           content: <>{list(habitRows.map((h) => {
             const done = logged.has(h.id);
             return (
-              <li key={h.id}><form action={toggleHabitToday}><input type="hidden" name="habitId" value={h.id} /><input type="hidden" name="isLogged" value={String(done)} />
-                <button type="submit" aria-pressed={done} className={rowCls}>{tick(done)}<span className={done ? "text-neutral-500 line-through" : "text-neutral-100"}>{h.name}</span></button>
-              </form></li>
+              <li key={h.id}>{tog(toggleHabitToday, { habitId: h.id, isLogged: String(done) }, "today-habit", done, h.name)}</li>
             );
           }))}<Link href="/habits" className="mt-2 block px-1 text-xs text-neutral-500 hover:text-neutral-300">All habits and streaks →</Link></>,
         });
@@ -200,11 +202,9 @@ export default async function TodayPage() {
                 {(["held", "slipped"] as const).map((x) => {
                   const on = x === "held" ? st === true : st === false;
                   return (
-                    <form key={x} action={logTodontToday}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="status" value={x} />
-                      <button type="submit" aria-label={x === "held" ? "Held the line" : "Slipped"} aria-pressed={on} className={`flex h-10 w-10 items-center justify-center rounded-full border ${on ? (x === "held" ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-red-500 bg-red-500 text-white") : "border-neutral-700 text-neutral-500"}`}>
-                        {x === "held" ? <Check size={16} strokeWidth={2.5} /> : <X size={16} strokeWidth={2.5} />}
-                      </button>
-                    </form>
+                    <Toggle key={x} action={logTodontToday} fields={{ id: t.id, status: x }} intent="today-todont" pressed={on} label={x === "held" ? "Held the line" : "Slipped"}
+                      on={<span className={`flex h-10 w-10 items-center justify-center rounded-full border ${x === "held" ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-red-500 bg-red-500 text-white"}`}>{x === "held" ? <Check size={16} strokeWidth={2.5} /> : <X size={16} strokeWidth={2.5} />}</span>}
+                      off={<span className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-700 text-neutral-500">{x === "held" ? <Check size={16} strokeWidth={2.5} /> : <X size={16} strokeWidth={2.5} />}</span>} />
                   );
                 })}
               </li>
@@ -216,12 +216,10 @@ export default async function TodayPage() {
           content: (
             <div className="space-y-2">
               {todoRows.length > 0 && list(todoRows.map((t) => (
-                <li key={t.id}><form action={toggleTodoToday}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="done" value={String(t.done)} />
-                  <button type="submit" aria-pressed={t.done} className={rowCls}>{tick(t.done)}<span className={t.done ? "text-neutral-500 line-through" : "text-neutral-100"}>{t.title}</span></button>
-                </form></li>
+                <li key={t.id}>{tog(toggleTodoToday, { id: t.id, done: String(t.done) }, "today-todo", t.done, t.title)}</li>
               )))}
               <form action={addTodoToday} className="flex gap-2">
-                <Input name="title" maxLength={200} placeholder="Add a to-do for today" />
+                <VoiceField name="title" maxLength={200} placeholder="Add a to-do for today" inputClassName="h-10 rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 text-[16px] text-neutral-50 outline-none focus:border-indigo-500 sm:text-sm" />
                 <button type="submit" aria-label="Add" className="flex h-10 w-11 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-900"><Plus size={17} /></button>
               </form>
               <Link href="/todos" className="block px-1 text-xs text-neutral-500 hover:text-neutral-300">All to-dos →</Link>

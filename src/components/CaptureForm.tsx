@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CloudOff, Check, Heart, ListChecks, NotebookPen } from "lucide-react";
 import { captureItem, type CaptureItem } from "@/app/(app)/capture/actions";
 import { enqueue, flushQueue, localDate, onQueueChange, readQueue } from "@/lib/offline-queue";
+import { VoiceButton, haptic } from "@/components/Mobile";
 
 const KINDS: { key: CaptureItem["kind"]; label: string; icon: typeof Heart; hint: string }[] = [
   { key: "journal", label: "Journal note", icon: NotebookPen, hint: "A thought, a moment, anything worth keeping…" },
@@ -11,9 +12,9 @@ const KINDS: { key: CaptureItem["kind"]; label: string; icon: typeof Heart; hint
   { key: "todo", label: "To-do", icon: ListChecks, hint: "Something to do today" },
 ];
 
-export function CaptureForm() {
+export function CaptureForm({ initialText = "" }: { initialText?: string }) {
   const [kind, setKind] = useState<CaptureItem["kind"]>("journal");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [queued, setQueued] = useState(0);
@@ -48,6 +49,7 @@ export function CaptureForm() {
         const res = await captureItem({ id: crypto.randomUUID(), kind, text: t, date: localDate() });
         if (res.ok) {
           done();
+          haptic(15);
           setMsg("Saved ✓");
           void flushQueue();
           setBusy(false);
@@ -81,7 +83,7 @@ export function CaptureForm() {
             key={k.key}
             type="button"
             onClick={() => setKind(k.key)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${
               kind === k.key ? "border-indigo-500 bg-indigo-500/15 text-indigo-200" : "border-neutral-700 text-neutral-400 hover:bg-neutral-800"
             }`}
           >
@@ -94,14 +96,15 @@ export function CaptureForm() {
         onChange={(e) => setText(e.target.value)}
         placeholder={active.hint}
         rows={kind === "todo" ? 2 : 5}
-        className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-500 focus:outline-none"
+        className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-[16px] text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-500 focus:outline-none sm:text-sm"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
+        <VoiceButton className="h-11 w-11" onText={(t) => setText((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} />
         <button
           type="button"
           onClick={save}
           disabled={busy || !text.trim()}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
         >
           <Check size={14} /> Save
         </button>

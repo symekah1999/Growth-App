@@ -11,6 +11,7 @@ import { photoUrl } from "@/lib/images";
 import { Check, Flame, Plus } from "lucide-react";
 import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
 import { ListGroup, ListProgress, RowList } from "@/components/Lists";
+import { SwipeRow, Toggle } from "@/components/Mobile";
 
 const DAYS_BACK = 70;
 const HEATMAP_DAYS = 182; // ~26 weeks
@@ -73,14 +74,19 @@ export default async function HabitsPage({ searchParams }: { searchParams: Promi
   const row = ({ habit, logDates, current }: (typeof habitsWithData)[number]) => {
     const loggedToday = logDates.has(today);
     return (
-      <li key={habit.id} className="flex items-center gap-3 px-3 py-2.5">
-        <form action={toggleTodayLog}>
-          <input type="hidden" name="habitId" value={habit.id} />
-          <input type="hidden" name="isLogged" value={String(loggedToday)} />
-          <button type="submit" aria-pressed={loggedToday} aria-label={loggedToday ? `Undo ${habit.name}` : `Mark ${habit.name} done`} className="flex h-11 w-11 items-center justify-center rounded-full border-2 transition" style={{ borderColor: habit.color, backgroundColor: loggedToday ? habit.color : "transparent" }}>
-            {loggedToday && <Check size={18} strokeWidth={3} className="text-neutral-950" />}
-          </button>
-        </form>
+      <li key={habit.id}>
+      <SwipeRow right={{ label: loggedToday ? "Undo" : "Done ✓", tone: "good", action: toggleTodayLog, fields: { habitId: habit.id, isLogged: String(loggedToday) }, intent: "habit" }}>
+      <div className="flex items-center gap-3 px-3 py-2.5">
+        <Toggle
+          action={toggleTodayLog}
+          fields={{ habitId: habit.id, isLogged: String(loggedToday) }}
+          intent="habit"
+          pressed={loggedToday}
+          label={loggedToday ? `Undo ${habit.name}` : `Mark ${habit.name} done`}
+          className="shrink-0"
+          on={<span className="flex h-11 w-11 items-center justify-center rounded-full border-2" style={{ borderColor: habit.color, backgroundColor: habit.color }}><Check size={18} strokeWidth={3} className="text-neutral-950" /></span>}
+          off={<span className="flex h-11 w-11 items-center justify-center rounded-full border-2" style={{ borderColor: habit.color }} />}
+        />
         <div className="min-w-0 flex-1">
           <p className={`text-sm font-medium leading-snug ${loggedToday ? "text-neutral-400" : "text-neutral-50"}`}>{habit.name}</p>
           <div className="mt-1.5 flex items-center gap-2">
@@ -89,6 +95,8 @@ export default async function HabitsPage({ searchParams }: { searchParams: Promi
           </div>
         </div>
         {current > 0 && <span className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-orange-300"><Flame size={13} />{current}</span>}
+      </div>
+      </SwipeRow>
       </li>
     );
   };

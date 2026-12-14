@@ -148,7 +148,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
     <input
       {...props}
       className={cn(
-        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[15px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
+        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[16px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
         props.className,
       )}
     />
@@ -160,7 +160,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
     <textarea
       {...props}
       className={cn(
-        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[15px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
+        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[16px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
         props.className,
       )}
     />
@@ -172,7 +172,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
     <select
       {...props}
       className={cn(
-        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[15px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
+        "w-full rounded-lg border border-neutral-700 bg-neutral-800/80 px-3 py-2 text-[16px] text-neutral-50 outline-none transition placeholder:text-neutral-500 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 sm:text-sm",
         props.className,
       )}
     />

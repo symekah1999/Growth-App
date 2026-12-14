@@ -2,7 +2,9 @@
 // Private data (pages, server actions, /api) is never cached: it always
 // comes fresh from the server. Static build assets are cached for speed.
 
-const CACHE_NAME = "growth-os-shell-v3";
+const CACHE_NAME = "growth-os-shell-v4";
+// Daily pages kept for offline use: the last version you opened is shown when there is no signal.
+const OFFLINE_PAGES = ["/capture", "/today", "/todos", "/habits", "/todont"];
 const APP_SHELL = ["/offline.html", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -28,17 +30,17 @@ self.addEventListener("fetch", (event) => {
 
   // The quick-capture page is cached after each visit so you can open it offline
   // and log things; they are queued on the device and sent when you are back online.
-  if (request.mode === "navigate" && url.pathname === "/capture") {
+  if (request.mode === "navigate" && OFFLINE_PAGES.includes(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((res) => {
           if (res.ok && !res.redirected) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put("/capture", copy));
+            caches.open(CACHE_NAME).then((c) => c.put(url.pathname, copy));
           }
           return res;
         })
-        .catch(() => caches.match("/capture").then((hit) => hit || caches.match("/offline.html"))),
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/offline.html"))),
     );
     return;
   }
@@ -81,7 +83,7 @@ self.addEventListener("push", (event) => {
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: data.tag || "growth-os",
-      data: { url: data.url || "/checkin" },
+      data: { url: data.url || "/today" },
     }),
   );
 });

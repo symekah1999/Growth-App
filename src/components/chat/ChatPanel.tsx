@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { VoiceButton } from "@/components/Mobile";
 import { Sparkles, Send, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RichText } from "@/components/chat/RichText";
@@ -170,12 +171,13 @@ export function ChatPanel({ compact = false }: { compact?: boolean }) {
           }}
           placeholder="Message your assistant..."
           rows={1}
-          className="max-h-32 flex-1 resize-none rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-50 outline-none focus:border-indigo-500"
+          className="max-h-32 flex-1 resize-none rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-[16px] text-neutral-50 outline-none focus:border-indigo-500 sm:text-sm"
         />
+        <VoiceButton className="h-10 w-10" onText={(t) => setInput((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} />
         <button
           type="submit"
           disabled={sending || !input.trim()}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white transition hover:opacity-90 disabled:opacity-40"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white transition hover:opacity-90 disabled:opacity-40"
         >
           <Send size={15} />
         </button>

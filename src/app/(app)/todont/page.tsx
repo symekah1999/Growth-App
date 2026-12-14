@@ -13,6 +13,7 @@ import { Folder, groupBy, monthLabel } from "@/components/Folders";
 import { challengePlan } from "@/db/schema-challenge";
 import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
 import { ListGroup, ListProgress, RowList } from "@/components/Lists";
+import { SwipeRow, Toggle } from "@/components/Mobile";
 import { addSuggestedTodont, addTodont, addViceTodont, deleteTodont, logTodont, toggleTodontActive } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -77,7 +78,12 @@ export default async function TodontPage({ searchParams }: { searchParams: Promi
     const mine = byItem.get(t.id) ?? [];
     const streak = heldStreak(mine, today);
     return (
-      <li key={t.id} id={`t-${t.id}`} className="scroll-mt-28 px-3 py-3">
+      <li key={t.id} id={`t-${t.id}`} className="scroll-mt-28">
+      <SwipeRow
+        right={{ label: tl?.held === true ? "Clear" : "Held ✓", tone: "good", action: logTodont, fields: { id: t.id, status: "held", toggle: "1" }, intent: "todont" }}
+        left={{ label: tl?.held === false ? "Clear" : "Slipped", tone: "bad", action: logTodont, fields: { id: t.id, status: "slipped", toggle: "1" }, intent: "todont" }}
+      >
+      <div className="px-3 py-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium leading-snug text-neutral-50">{t.text}</p>
@@ -92,18 +98,12 @@ export default async function TodontPage({ searchParams }: { searchParams: Promi
             </div>
           </div>
           <div className="flex shrink-0 gap-1.5">
-            <form action={logTodont}>
-              <input type="hidden" name="id" value={t.id} />
-              <input type="hidden" name="status" value="held" />
-              <input type="hidden" name="toggle" value="1" />
-              <button type="submit" aria-pressed={tl?.held === true} aria-label={`Held the line: ${t.text}`} className={`flex h-11 w-11 items-center justify-center rounded-full border transition ${tl?.held === true ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-neutral-700 text-neutral-400 hover:border-emerald-500/60 hover:text-emerald-300"}`}><Check size={18} strokeWidth={2.5} /></button>
-            </form>
-            <form action={logTodont}>
-              <input type="hidden" name="id" value={t.id} />
-              <input type="hidden" name="status" value="slipped" />
-              <input type="hidden" name="toggle" value="1" />
-              <button type="submit" aria-pressed={tl?.held === false} aria-label={`Slipped: ${t.text}`} className={`flex h-11 w-11 items-center justify-center rounded-full border transition ${tl?.held === false ? "border-red-500 bg-red-500 text-white" : "border-neutral-700 text-neutral-400 hover:border-red-500/60 hover:text-red-300"}`}><X size={18} strokeWidth={2.5} /></button>
-            </form>
+            <Toggle action={logTodont} fields={{ id: t.id, status: "held", toggle: "1" }} intent="todont" pressed={tl?.held === true} label={`Held the line: ${t.text}`}
+              on={<span className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500 bg-emerald-500 text-neutral-950"><Check size={18} strokeWidth={2.5} /></span>}
+              off={<span className="flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 text-neutral-400"><Check size={18} strokeWidth={2.5} /></span>} />
+            <Toggle action={logTodont} fields={{ id: t.id, status: "slipped", toggle: "1" }} intent="todont" pressed={tl?.held === false} label={`Slipped: ${t.text}`}
+              on={<span className="flex h-11 w-11 items-center justify-center rounded-full border border-red-500 bg-red-500 text-white"><X size={18} strokeWidth={2.5} /></span>}
+              off={<span className="flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 text-neutral-400"><X size={18} strokeWidth={2.5} /></span>} />
           </div>
         </div>
         {tl?.held === false && (
@@ -123,6 +123,8 @@ export default async function TodontPage({ searchParams }: { searchParams: Promi
             {t.instead && <p className="mt-1 text-xs text-neutral-300"><span className="font-semibold text-emerald-300">Instead: </span>{t.instead}</p>}
           </details>
         )}
+      </div>
+      </SwipeRow>
       </li>
     );
   };

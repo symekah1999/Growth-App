@@ -97,3 +97,9 @@ body {
 @media (min-width: 768px) {
   .sticky-save { bottom: 0.75rem; background: none; }
 }
+
+
+/* Phone app feel: no grey tap flash, no double-tap zoom delay, no rubber-band bounce. */
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { overscroll-behavior-y: none; }
+nav a, nav button, [role="tab"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

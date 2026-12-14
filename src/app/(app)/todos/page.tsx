@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { asc, eq } from "drizzle-orm";
 import { CalendarClock, CalendarPlus, Check, Plus, Trash2 } from "lucide-react";
 import { scheduleTodo, unscheduleTodo } from "../agent/actions";
+import { SwipeRow, Toggle, VoiceField } from "@/components/Mobile";
 import { blocksFor } from "@/lib/agent";
 import { getAccount, hhmm, nairobiDay } from "@/lib/google";
 import { PageHeader, EmptyState } from "@/components/ui";
@@ -30,16 +31,22 @@ type Block = { startAt: Date };
 
 function Row({ t, today, b, can }: { t: Todo; today: string; b?: Block; can: boolean }) {
   return (
-    <li className="flex items-center gap-1 pr-1.5">
-      <form action={toggleTodo}>
-        <input type="hidden" name="id" value={t.id} />
-        <input type="hidden" name="done" value={String(t.done)} />
-        <button type="submit" aria-label={t.done ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`} className="flex h-12 w-12 items-center justify-center">
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${t.done ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-neutral-600 hover:border-indigo-400"}`}>
-            {t.done && <Check size={14} strokeWidth={3} />}
-          </span>
-        </button>
-      </form>
+    <li>
+     <SwipeRow
+      right={{ label: t.done ? "Not done" : "Done ✓", tone: "good", action: toggleTodo, fields: { id: t.id, done: String(t.done) }, intent: "todo" }}
+      left={{ label: "Delete", tone: "bad", action: deleteTodo, fields: { id: t.id }, confirm: `Delete "${t.title}"?` }}
+     >
+     <div className="flex items-center gap-1 pr-1.5">
+      <Toggle
+        action={toggleTodo}
+        fields={{ id: t.id, done: String(t.done) }}
+        intent="todo"
+        pressed={t.done}
+        label={t.done ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`}
+        className="flex h-12 w-12 shrink-0 items-center justify-center"
+        on={<span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500 text-neutral-950"><Check size={14} strokeWidth={3} /></span>}
+        off={<span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-neutral-600" />}
+      />
       <p className={`min-w-0 flex-1 py-3 text-sm leading-snug ${t.done ? "text-neutral-500 line-through" : "text-neutral-100"}`}>{t.title}</p>
       {b && !t.done ? (
         <form action={unscheduleTodo} className="shrink-0">
@@ -59,8 +66,10 @@ function Row({ t, today, b, can }: { t: Todo; today: string; b?: Block; can: boo
       )}
       <form action={deleteTodo}>
         <input type="hidden" name="id" value={t.id} />
-        <button type="submit" aria-label={`Delete "${t.title}"`} className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-800 hover:text-red-400"><Trash2 size={15} /></button>
+        <button type="submit" aria-label={`Delete "${t.title}"`} className="hidden h-10 w-10 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-800 hover:text-red-400 sm:flex"><Trash2 size={15} /></button>
       </form>
+     </div>
+     </SwipeRow>
     </li>
   );
 }
@@ -100,11 +109,12 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
         <form action={createTodo} className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-1.5 pl-3 focus-within:border-indigo-500/60">
           <Plus size={18} className="shrink-0 text-neutral-500" />
           <input type="hidden" name="scope" value={view.scope} />
-          <input name="title" required maxLength={300} placeholder={view.add} aria-label={view.add} className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-neutral-100 placeholder:text-neutral-500 focus:outline-none sm:text-sm" />
+          <VoiceField name="title" required maxLength={300} placeholder={view.add} inputClassName="bg-transparent py-2 text-[16px] text-neutral-100 placeholder:text-neutral-500 focus:outline-none sm:text-sm" />
           <input type="date" name="dueDate" defaultValue={view.scope === "daily" ? today : ""} aria-label="Due date" className="hidden rounded-lg border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-300 sm:block" />
           <button type="submit" className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-500">Add</button>
         </form>
 
+        <p className="-mt-2 text-[11px] text-neutral-600 sm:hidden">Swipe a task right to tick it, left to delete, or press and hold for options.</p>
         {view.scope === "daily" && dayTotal > 0 && <ListProgress done={doneToday.length} total={dayTotal} label="done today" />}
         {view.scope !== "daily" && scoped.length > 0 && <ListProgress done={doneHere.length} total={scoped.length} />}
 
