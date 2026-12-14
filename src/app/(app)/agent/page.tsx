@@ -19,6 +19,7 @@ const KIND: Record<string, { label: string; cls: string }> = {
   deep: { label: "Deep work", cls: "bg-indigo-500/20 text-indigo-100" },
   todo: { label: "To-do", cls: "bg-amber-500/15 text-amber-200" },
   habit: { label: "Habit", cls: "bg-emerald-500/15 text-emerald-200" },
+  training: { label: "Training", cls: "bg-rose-500/15 text-rose-200" },
   event: { label: "Growth OS", cls: "bg-neutral-800 text-neutral-300" },
 };
 const STATUS: Record<string, { label: string; on: string }> = {

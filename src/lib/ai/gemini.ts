@@ -150,3 +150,40 @@ export async function runGemini(opts: {
 
   return { finalText, actionsTaken };
 }
+
+/**
+ * One-shot JSON answer (no tools, no chat history), for background jobs such as the weekly coach.
+ * Walks the same model chain as the assistant.
+ */
+export async function generateJSON<T>(system: string, prompt: string, timeoutMs = 40_000): Promise<T> {
+  const key = process.env.GEMINI_API_KEY?.trim().replace(/^["']|["']$/g, "");
+  if (!key) throw new Error("GEMINI_API_KEY is not set.");
+  const deadline = Date.now() + timeoutMs;
+  let lastError = "Gemini is busy or slow right now. Please try again in a minute.";
+  for (const model of MODELS) {
+    const remaining = deadline - Date.now();
+    if (remaining < 3000) break;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 2048, responseMimeType: "application/json" },
+        }),
+        signal: AbortSignal.timeout(Math.min(25_000, remaining)),
+      });
+      if (!res.ok) {
+        lastError = res.status === 429 ? "Gemini free-tier limit reached — wait a minute and try again." : `Gemini error ${res.status}`;
+        continue;
+      }
+      const data = (await res.json()) as { candidates?: { content?: Content }[] };
+      const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+      return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")) as T;
+    } catch (e) {
+      lastError = e instanceof Error && e.name !== "TimeoutError" ? e.message : lastError;
+    }
+  }
+  throw new Error(lastError);
+}

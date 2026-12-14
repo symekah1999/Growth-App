@@ -4,6 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = ["/login", "/auth/callback", "/privacy", "/terms"];
 
 export async function updateSession(request: NextRequest) {
+  // Fitness OS webhook: authenticated by HMAC signature in the route, not by a session.
+  if (request.nextUrl.pathname.startsWith("/api/integrations/")) return NextResponse.next({ request });
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

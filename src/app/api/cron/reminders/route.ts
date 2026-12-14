@@ -6,11 +6,14 @@ import { challengeDays, challengeRituals } from "@/db/schema-challenge";
 import { todontLogs, todonts, yearPlans } from "@/db/schema-life";
 import { affirmationForDay } from "@/db/seed-data/life";
 import { pushConfigured, sendToUser } from "@/lib/push";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
+import { agentState, trainingInput } from "@/lib/agent";
+import { hhmm } from "@/lib/google";
 import { NextResponse } from "next/server";
 import { attempt } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // the Sunday weekly-coach write calls Gemini
 
 // Nairobi is UTC+3 with no daylight saving.
 const nairobiDay = (offsetDays = 0) => new Date(Date.now() + 3 * 3600 * 1000 + offsetDays * 86400000).toISOString().slice(0, 10);
@@ -44,6 +47,17 @@ export async function GET(req: Request) {
       ? null
       : await attempt(db.select({ morningOn: reminderSettings.morningOn, eveningOn: reminderSettings.eveningOn }).from(reminderSettings).where(eq(reminderSettings.userId, userId)), []);
     const prefs = full ? (full[0] ?? null) : basic?.[0] ? { ...basic[0], deepOn: true } : null;
+    // Sunday evening: the weekly AI coach writes its review, independent of reminder switches.
+    if (slot === "evening" && new Date(today + "T00:00:00Z").getUTCDay() === 0) {
+      try {
+        const { writeCoach } = await import("@/lib/coach");
+        const c = await writeCoach(userId, today);
+        results[`${userId}:coach`] = await sendToUser(userId, { title: "Your weekly coaching is ready", body: clip(c.headline, 140), url: "/review#coach", tag: "growth-coach" });
+      } catch (e) {
+        results[`${userId}:coach`] = e instanceof Error ? e.message : "coach failed";
+      }
+    }
+
     const on = slot === "morning" ? (prefs?.morningOn ?? true) : slot === "deep" ? (prefs?.deepOn ?? true) : (prefs?.eveningOn ?? true);
     if (!on) {
       results[userId] = "off";
@@ -75,17 +89,18 @@ export async function GET(req: Request) {
     let payload: { title: string; body: string; url: string } | null = null;
 
     if (slot === "morning") {
+      const brief = await morningBrief(userId, today, hDay, openTodos.length, habitsLeft);
       const birthday = (await attempt(db.select({ age: yearPlans.age }).from(yearPlans).where(and(eq(yearPlans.userId, userId), eq(yearPlans.startDate, today))), []))[0] ?? null;
       const word = affirmationForDay(today).text;
       if (did(today, "morning")) {
-        payload = { title: "Your one thing", body: task ? `First, before anything else: ${clip(task)}` : "Pick your decisive task and start it before anything else.", url: "/today" };
+        payload = { title: "Your one thing", body: `${task ? `First, before anything else: ${clip(task)}` : "Pick your decisive task and start it before anything else."}${brief ? `\n${brief}` : ""}`, url: "/today" };
       } else {
         const bits = [];
         if (tdActive.length) bits.push(plural(tdActive.length, "to-don't"));
         if (ids.length) bits.push(plural(ids.length, "habit"));
         payload = {
           title: birthday ? `Happy birthday! Year ${birthday.age} starts today` : "Good morning. Ritual first",
-          body: `${clip(word, 110)}${bits.length ? ` · Today: ${bits.join(", ")}.` : ""}`,
+          body: `${clip(word, 110)}${brief ? `\n${brief}` : bits.length ? ` · Today: ${bits.join(", ")}.` : ""}`,
           url: "/challenge/ritual?mode=morning",
         };
       }
@@ -125,4 +140,30 @@ export async function GET(req: Request) {
   }
 
   return NextResponse.json({ slot, today, results });
+}
+
+/**
+ * One-line morning briefing: first calendar event, to-dos (and how many are stuck), habits and
+ * whether today is a training day. Every part is optional, so a missing table or an unlinked
+ * Google account just leaves that part out.
+ */
+async function morningBrief(userId: string, today: string, hDay: string, todosDue: number, habitsLeft: number) {
+  const parts: string[] = [];
+  const st = await agentState(userId, today).catch(() => null);
+  if (st?.status === "ok") {
+    const next = st.events.filter((e) => !e.allDay && e.end > Date.now()).sort((a, b) => a.start - b.start)[0];
+    const count = st.events.filter((e) => !e.allDay).length;
+    if (next) parts.push(`First up ${hhmm(next.start)} ${clip(next.title, 40)}${count > 1 ? ` (+${count - 1} more)` : ""}`);
+    else parts.push("Calendar is clear");
+  }
+  const overdue = await db
+    .select({ id: todos.id })
+    .from(todos)
+    .where(and(eq(todos.userId, userId), eq(todos.scope, "daily"), eq(todos.done, false), lt(todos.dueDate, hDay)))
+    .catch(() => []);
+  if (todosDue || overdue.length) parts.push(`${plural(todosDue + overdue.length, "to-do")}${overdue.length ? ` (${overdue.length} carried over)` : ""}`);
+  if (habitsLeft) parts.push(plural(habitsLeft, "habit"));
+  const tr = await trainingInput(today);
+  if (tr && !tr.trainedToday && tr.sessions < tr.target) parts.push(`training ${tr.sessions + 1} of ${tr.target}`);
+  return parts.length ? `${parts.join(" · ")}.` : "";
 }

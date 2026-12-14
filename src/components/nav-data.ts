@@ -1,4 +1,6 @@
 import {
+  Timer,
+  Medal,
   LayoutDashboard,
   Bot,
   NotebookPen,
@@ -59,6 +61,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/today", label: "Today", icon: Sun, blurb: "The next right action and today's floors" },
       { href: "/challenge/ritual", label: "Daily ritual", icon: Sunrise, blurb: "Open and close the day in 5 minutes" },
       { href: "/agent", label: "Day agent", icon: CalendarClock, blurb: "Your calendar, planned and tracked" },
+      { href: "/focus", label: "Deep work", icon: Timer, blurb: "A focus timer on your one thing" },
       { href: "/checkin", label: "Daily check-in", icon: ClipboardCheck, blurb: "Mood, energy and a quick note" },
       { href: "/capture", label: "Quick capture", icon: Zap, blurb: "Get it out of your head in seconds" },
       { href: "/todos", label: "To-Dos", icon: ListChecks, blurb: "Daily, monthly and yearly tasks" },
@@ -82,6 +85,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/systems", label: "Life Systems", icon: Compass, blurb: "The systems that run your life" },
       { href: "/review", label: "Weekly review", icon: CalendarCheck, blurb: "Sunday: look back, plan ahead" },
       { href: "/progress", label: "Progress", icon: Trophy, blurb: "Streaks, wins and milestones" },
+      { href: "/character", label: "Character sheet", icon: Medal, blurb: "Your levels and stats, earned by doing" },
       { href: "/trends", label: "Trends", icon: TrendingUp, blurb: "Charts over weeks and months" },
     ],
   },

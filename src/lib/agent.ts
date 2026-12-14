@@ -5,7 +5,7 @@ import { activityLogs, todoBlocks } from "@/db/schema-agent";
 import { addDaysISO, attempt, todayISO } from "@/lib/utils";
 import { loadChallenge, nairobiToday } from "@/lib/challenge";
 import { at, createEvent, getAccount, listEvents, settingsOf, type Account, type CalEvent } from "@/lib/google";
-import { freeSlots, planDay, take, type PlanInput } from "@/lib/planner";
+import { freeSlots, planDay, take, type PlanInput, type TrainingInput } from "@/lib/planner";
 
 /**
  * Everything the Day agent needs for one day, in one place: the Google account, that day's
@@ -35,10 +35,11 @@ export async function agentState(userId: string, fromDay: string, days = 1): Pro
 /** The decisive task, open to-dos for the day and habits not yet done. */
 export async function planInput(userId: string, day: string): Promise<PlanInput> {
   const utcToday = todayISO();
-  const [ch, tds, hb] = await Promise.all([
+  const [ch, tds, hb, training] = await Promise.all([
     loadChallenge(userId).catch(() => null),
     attempt(db.select().from(todos).where(and(eq(todos.userId, userId), eq(todos.done, false), eq(todos.scope, "daily"), lte(todos.dueDate, day))), []),
     attempt(db.select().from(habits).where(and(eq(habits.userId, userId), eq(habits.archived, false))), []),
+    trainingInput(day),
   ]);
   const morning = ch?.rituals?.find((r) => r.day === day && r.kind === "morning")?.answers as Record<string, string> | undefined;
   const oneThing = morning?.task1 || ch?.days.find((d) => d.day === addDaysISO(day, -1))?.tomorrowTask || undefined;
@@ -52,7 +53,20 @@ export async function planInput(userId: string, day: string): Promise<PlanInput>
     oneThing,
     todos: tds.map((t) => ({ id: t.id, title: t.title, overdue: !!t.dueDate && t.dueDate < day })),
     habits: hb.filter((h) => !doneIds.has(h.id) && h.frequency === "daily").map((h) => ({ id: h.id, name: h.name })),
+    training,
   };
+}
+
+/** This week's training from Fitness OS, or null when the link isn't set up (no fitness_events table / no workouts). */
+export async function trainingInput(day: string): Promise<TrainingInput | null> {
+  try {
+    const { trainingSummary } = await import("@/lib/fitness");
+    const t = await trainingSummary(day);
+    if (!t) return null;
+    return { trainedToday: t.last.date === day, sessions: t.week.sessions, target: t.week.target, lastTitle: t.last.title };
+  } catch {
+    return null;
+  }
 }
 
 export async function proposePlan(userId: string, day: string) {

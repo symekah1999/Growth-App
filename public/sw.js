@@ -2,9 +2,9 @@
 // Private data (pages, server actions, /api) is never cached: it always
 // comes fresh from the server. Static build assets are cached for speed.
 
-const CACHE_NAME = "growth-os-shell-v4";
+const CACHE_NAME = "growth-os-shell-v5";
 // Daily pages kept for offline use: the last version you opened is shown when there is no signal.
-const OFFLINE_PAGES = ["/capture", "/today", "/todos", "/habits", "/todont"];
+const OFFLINE_PAGES = ["/capture", "/today", "/todos", "/habits", "/todont", "/focus"];
 const APP_SHELL = ["/offline.html", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {

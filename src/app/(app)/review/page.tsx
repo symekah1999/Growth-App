@@ -14,10 +14,13 @@ import { photoUrl } from "@/lib/images";
 import { saveReview } from "./actions";
 import { challengePlan } from "@/db/schema-challenge";
 import { AlertTriangle, CalendarCheck, Compass, Trophy } from "lucide-react";
+import { latestCoach } from "@/lib/coach";
+import { CoachCard } from "@/components/CoachCard";
 
-export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ saved?: string; coachError?: string }> }) {
   const user = await requireUser();
-  const { saved } = await searchParams;
+  const { saved, coachError } = await searchParams;
+  const coach = await latestCoach(user.id);
   const today = todayISO();
   const { start, prevStart } = weekRange(today);
 
@@ -105,6 +108,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           </Card>
         ))}
       </div>
+
+      <CoachCard row={coach === "missing" ? null : coach} missing={coach === "missing"} error={coachError} />
 
       {lastFocus && lastFocus !== "—" && (
         <Card className="mb-4 border-amber-900/40 bg-amber-950/10">

@@ -11,6 +11,8 @@ export const OPEN_PALETTE_EVENT = "growth-os-open-palette";
 const ALIASES: Record<string, string> = {
   "/agent": "calendar google schedule plan my day time block events meetings track activities agent",
   "/shadayu": "constitution philosophy council seven laws oath tribunal rite chapters emergency unconquerable spirit",
+  "/focus": "deep work focus timer pomodoro concentrate block",
+  "/character": "character sheet level xp stats rpg game attributes rank",
   "/map": "stem robot hud control navigation sitemap all sections",
   "/journal": "diary notes write entries",
   "/gratitude": "thankful grateful thanks",
@@ -30,7 +32,7 @@ const ALIASES: Record<string, string> = {
   "/affirmations": "affirm declarations confessions positive self talk speak",
   "/year": "birthday new year age 27 vision theme goals annual plan bucket list letter",
   "/entries": "history timeline log everything all entries feed search",
-  "/review": "weekly summary",
+  "/review": "weekly summary coach ai sunday",
   "/trends": "charts graphs insights",
   "/quotes": "quote library",
   "/bible": "scripture verse",

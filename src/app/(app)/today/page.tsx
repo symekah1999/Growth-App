@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ArrowRight, CalendarClock, Sparkles, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
+import { Timer, ArrowRight, CalendarClock, Sparkles, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
 import { db } from "@/db";
 import { habitLogs, habits, todos } from "@/db/schema";
 import { todontLogs, todonts } from "@/db/schema-life";
@@ -16,6 +16,9 @@ import { Card } from "@/components/ui";
 import { Segments, type Segment } from "@/components/Present";
 import { Toggle, VoiceField } from "@/components/Mobile";
 import { activityFor, agentState } from "@/lib/agent";
+import { latestCoach } from "@/lib/coach";
+import { CoachCard } from "@/components/CoachCard";
+import { OverdueRescue } from "@/components/OverdueRescue";
 import { hhmm } from "@/lib/google";
 import { addTodoToday, logTodontToday, toggleCheckToday, toggleHabitToday, toggleTodoToday } from "./actions";
 
@@ -28,8 +31,9 @@ const H2 = ({ children, href, linkLabel }: { children: React.ReactNode; href?: s
   </div>
 );
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ coachError?: string; rescueError?: string }> }) {
   const user = await requireUser();
+  const sp = await searchParams;
   const today = nairobiToday();
   const utcToday = todayISO();
   const hour = nairobiHour();
@@ -43,7 +47,9 @@ export default async function TodayPage() {
     db.select().from(todonts).where(and(eq(todonts.userId, user.id), eq(todonts.active, true))).orderBy(desc(todonts.createdAt)).catch(() => null),
     db.select().from(todontLogs).where(and(eq(todontLogs.userId, user.id), eq(todontLogs.day, today))).catch(() => []),
   ]);
-  const [agent, todayLogs] = await Promise.all([agentState(user.id, today), activityFor(user.id, today, today)]);
+  const [agent, todayLogs, coach] = await Promise.all([agentState(user.id, today), activityFor(user.id, today, today), latestCoach(user.id)]);
+  // The coach's review stays on Today for three days after it is written (Sunday evening → Wednesday).
+  const freshCoach = coach && coach !== "missing" && Date.now() - new Date(coach.createdAt).getTime() < 3 * 86400_000 ? coach : null;
   const reviewed = new Set((todayLogs ?? []).map((l) => l.eventId));
   const habitIds = habitRows.map((h) => h.id);
   const logged = new Set(
@@ -116,6 +122,9 @@ export default async function TodayPage() {
           <>
             <p className="text-lg font-semibold leading-snug text-neutral-50">{oneThing}</p>
             {also.length > 0 && <p className="mt-1 text-sm text-neutral-400">Also: {also.join(" · ")}</p>}
+            <Link href="/focus" className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-indigo-800/60 bg-indigo-500/10 px-3 text-sm text-indigo-100 active:bg-indigo-500/20">
+              <Timer size={15} /> Start deep work
+            </Link>
           </>
         ) : (
           <p className="text-sm text-neutral-400">No decisive task yet. Set it in the morning ritual, before anything else.</p>
@@ -152,6 +161,9 @@ export default async function TodayPage() {
           </Card>
         );
       })()}
+
+      {(freshCoach || sp.coachError) && <CoachCard row={freshCoach} compact back="/today" error={sp.coachError} />}
+      <OverdueRescue userId={user.id} calendar={agent.status === "ok"} back="/today" limit={3} error={sp.rescueError} />
 
       <Card className="border-amber-800/30">
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-300"><Sun size={13} /> Today&apos;s word</p>

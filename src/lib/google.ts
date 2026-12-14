@@ -118,7 +118,7 @@ export type CalEvent = {
   day: string; // Nairobi date of the start
   location?: string;
   link?: string;
-  mine?: string; // "deep" | "todo" | "habit" when Growth OS made it
+  mine?: string; // "deep" | "todo" | "habit" | "training" when Growth OS made it
   todoId?: string;
 };
 
@@ -159,7 +159,7 @@ export async function createEvent(a: Account, ev: { title: string; start: number
     description: ev.description ?? "Planned with Growth OS",
     start: { dateTime: iso(ev.start), timeZone: TZ },
     end: { dateTime: iso(ev.end), timeZone: TZ },
-    colorId: ev.kind === "deep" ? "9" : ev.kind === "habit" ? "10" : ev.kind === "todo" ? "5" : undefined,
+    colorId: ev.kind === "deep" ? "9" : ev.kind === "habit" ? "10" : ev.kind === "todo" ? "5" : ev.kind === "training" ? "11" : undefined,
     reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] },
     extendedProperties: { private: { growthos: ev.kind ?? "event", ...(ev.todoId ? { todoId: ev.todoId } : {}) } },
   };

@@ -39,3 +39,19 @@ export async function saveReview(formData: FormData) {
   revalidatePath("/journal");
   redirect("/review?saved=1");
 }
+
+/** Ask the weekly AI coach to write (or rewrite) this week's review now. */
+export async function writeCoachNow(formData: FormData) {
+  const user = await requireUser();
+  const back = String(formData.get("back") ?? "/review") === "/today" ? "/today" : "/review";
+  let error = "";
+  try {
+    const { writeCoach } = await import("@/lib/coach");
+    await writeCoach(user.id);
+  } catch (e) {
+    error = e instanceof Error ? e.message : "The coach could not write right now.";
+  }
+  revalidatePath("/review");
+  revalidatePath("/today");
+  redirect(error ? `${back}?coachError=${encodeURIComponent(error.slice(0, 160))}#coach` : `${back}?saved=1#coach`);
+}

@@ -8,8 +8,14 @@ import type { AgentSettings } from "@/db/schema-agent";
  */
 
 export type Slot = { start: number; end: number };
-export type Proposal = { key: string; kind: "deep" | "todo" | "habit"; title: string; start: number; end: number; todoId?: string };
-export type PlanInput = { oneThing?: string; todos: { id: string; title: string; overdue: boolean }[]; habits: { id: string; name: string }[] };
+export type Proposal = { key: string; kind: "deep" | "todo" | "habit" | "training"; title: string; start: number; end: number; todoId?: string };
+/** Training from Fitness OS: only planned when today has no session yet and the week's goal isn't met. */
+export type TrainingInput = { trainedToday: boolean; sessions: number; target: number; lastTitle?: string };
+export type PlanInput = { oneThing?: string; todos: { id: string; title: string; overdue: boolean }[]; habits: { id: string; name: string }[]; training?: TrainingInput | null };
+
+/** Habit names that mean "train" — the training block replaces them so the gym isn't planned twice. */
+export const TRAINING_RE = /\b(gym|workout|train(ing)?|(weight)?lift(ing)?|exercise|fitness|strength|weights)\b/i;
+const TRAINING_MINUTES = 75;
 
 const MIN = 60_000;
 const roundUp = (ms: number, step = 15) => Math.ceil(ms / (step * MIN)) * step * MIN;
@@ -74,7 +80,17 @@ export function planDay(events: CalEvent[], day: string, s: AgentSettings, input
     else unplaced.push(t.title);
   }
   const habitNames = new Set(events.map((e) => e.title.toLowerCase()));
+  const tr = input.training;
+  const trainingOnCal = events.some((e) => e.day === day && (e.mine === "training" || TRAINING_RE.test(e.title)));
+  const planTraining = !!tr && !tr.trainedToday && tr.sessions < tr.target && !trainingOnCal;
+  if (planTraining && tr) {
+    const title = `Training (${tr.sessions + 1} of ${tr.target} this week)`;
+    const sl = take(slots, TRAINING_MINUTES, s.buffer, { after: evening }) ?? take(slots, TRAINING_MINUTES, s.buffer);
+    if (sl) proposals.push({ key: "training", kind: "training", title, ...sl });
+    else unplaced.push(title);
+  }
   for (const h of input.habits) {
+    if ((planTraining || trainingOnCal || tr?.trainedToday) && TRAINING_RE.test(h.name)) continue;
     if (habitNames.has(h.name.toLowerCase())) continue;
     const sl = take(slots, s.habitMinutes, s.buffer, { after: evening }) ?? take(slots, s.habitMinutes, s.buffer);
     if (sl) proposals.push({ key: `habit-${h.id}`, kind: "habit", title: h.name, ...sl });

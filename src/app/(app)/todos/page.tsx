@@ -12,6 +12,8 @@ import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
 import { DueChip, ListGroup, ListProgress, RowList } from "@/components/Lists";
 import { Folder, groupBy, monthLabel } from "@/components/Folders";
 import { createTodo, toggleTodo, deleteTodo } from "./actions";
+import { OverdueRescue } from "@/components/OverdueRescue";
+import { addDaysISO } from "@/lib/utils";
 import { todayISO } from "@/lib/utils";
 import type { TodoScope } from "@/db/schema";
 import { photoUrl } from "@/lib/images";
@@ -74,7 +76,7 @@ function Row({ t, today, b, can }: { t: Todo; today: string; b?: Block; can: boo
   );
 }
 
-export default async function TodosPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+export default async function TodosPage({ searchParams }: { searchParams: Promise<{ v?: string; new?: string; rescueError?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const today = todayISO();
@@ -98,7 +100,9 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
     const scoped = rows.filter((t) => t.scope === view.scope);
     const pending = scoped.filter((t) => !t.done);
     const doneHere = scoped.filter((t) => t.done);
-    const overdue = pending.filter((t) => t.dueDate && t.dueDate < today);
+    // Daily to-dos stuck 3+ days move to the Overdue rescue panel instead of this list.
+    const stuckCut = addDaysISO(today, -3);
+    const overdue = pending.filter((t) => t.dueDate && t.dueDate < today && !(view.scope === "daily" && t.dueDate <= stuckCut));
     const dueToday = pending.filter((t) => t.dueDate === today);
     const upcoming = pending.filter((t) => t.dueDate && t.dueDate > today);
     const undated = pending.filter((t) => !t.dueDate);
@@ -109,7 +113,7 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
         <form action={createTodo} className="flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-1.5 pl-3 focus-within:border-indigo-500/60">
           <Plus size={18} className="shrink-0 text-neutral-500" />
           <input type="hidden" name="scope" value={view.scope} />
-          <VoiceField name="title" required maxLength={300} placeholder={view.add} inputClassName="bg-transparent py-2 text-[16px] text-neutral-100 placeholder:text-neutral-500 focus:outline-none sm:text-sm" />
+          <VoiceField name="title" required maxLength={300} autoFocus={sp.new === "1"} placeholder={view.add} inputClassName="bg-transparent py-2 text-[16px] text-neutral-100 placeholder:text-neutral-500 focus:outline-none sm:text-sm" />
           <input type="date" name="dueDate" defaultValue={view.scope === "daily" ? today : ""} aria-label="Due date" className="hidden rounded-lg border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-xs text-neutral-300 sm:block" />
           <button type="submit" className="h-10 shrink-0 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-500">Add</button>
         </form>
@@ -121,6 +125,7 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
         {pending.length === 0 && doneHere.length === 0 && <EmptyState title="Nothing here yet" subtitle="Add your first task above." />}
         {pending.length === 0 && doneHere.length > 0 && <p className="rounded-2xl border border-emerald-800/40 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-200">All clear. Everything here is done.</p>}
 
+        {view.scope === "daily" && <OverdueRescue userId={user.id} calendar={can} back="/todos" limit={10} error={sp.rescueError} />}
         {overdue.length > 0 && <ListGroup title="Overdue" count={overdue.length} tone="alert"><RowList>{overdue.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
         {dueToday.length > 0 && <ListGroup title="Today" count={dueToday.length} tone="accent"><RowList>{dueToday.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
         {upcoming.length > 0 && <ListGroup title="Coming up" count={upcoming.length}><RowList>{upcoming.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}

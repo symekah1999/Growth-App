@@ -48,10 +48,62 @@
   ],
   "shortcuts": [
     {
+      "name": "New to-do",
+      "short_name": "New to-do",
+      "description": "Add a task for today",
+      "url": "/todos?v=today&new=1&source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Voice capture",
+      "short_name": "Voice",
+      "description": "Speak a note, gratitude or to-do",
+      "url": "/capture?voice=1&source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Start deep work",
+      "short_name": "Deep work",
+      "description": "90-minute focus timer on your one thing",
+      "url": "/focus?source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Today",
       "short_name": "Today",
       "description": "Your day: next action and lists",
       "url": "/today?source=shortcut",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Day agent",
+      "short_name": "Agent",
+      "description": "Plan the day on your calendar",
+      "url": "/agent?source=shortcut",
       "icons": [
         {
           "src": "/icon-192.png",
@@ -78,19 +130,6 @@
       "short_name": "Ritual",
       "description": "Morning or evening ritual",
       "url": "/challenge/ritual?source=shortcut",
-      "icons": [
-        {
-          "src": "/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Day agent",
-      "short_name": "Agent",
-      "description": "Plan the day on your calendar",
-      "url": "/agent?source=shortcut",
       "icons": [
         {
           "src": "/icon-192.png",

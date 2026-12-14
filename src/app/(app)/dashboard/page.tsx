@@ -14,7 +14,8 @@ import { daysLeftLabel, goalPacing, pacingSortKey } from "@/lib/pacing";
 import { headlineInsight, RECOVERY_MILESTONES } from "@/lib/recovery-insights";
 import { achievements, lifeScore, loadProgressData } from "@/lib/progress";
 import { getRealityOfTheDay } from "@/db/seed-data/realities";
-import { ArrowRight, Bot, Trophy } from "lucide-react";
+import { ArrowRight, Bot, Dumbbell, Trophy } from "lucide-react";
+import { trainingSummary } from "@/lib/fitness";
 import { Compass, Sunrise } from "lucide-react";
 import { getStoryOfTheDay } from "@/db/seed-data/resilience";
 import { getSystemOfTheDay } from "@/db/seed-data/life-systems";
@@ -48,6 +49,7 @@ export default async function DashboardPage() {
     db.select().from(recoveryTrackers).where(and(eq(recoveryTrackers.userId, user.id), eq(recoveryTrackers.active, true))),
   ]);
 
+  const training = await trainingSummary(today).catch(() => null);
   const prayer = getPrayerOfTheDay();
   const reality = getRealityOfTheDay(today);
   const story = getStoryOfTheDay(today);
@@ -131,7 +133,7 @@ export default async function DashboardPage() {
         <div className="relative flex min-h-[9rem] flex-wrap items-end justify-between gap-3 px-4 pb-4 pt-12 sm:min-h-[10.5rem] sm:px-6 sm:pb-5">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">{formatToday()}</p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Welcome back</h1>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Welcome back</h1>
             <p className="mt-1 text-sm text-neutral-200">One more day to grow. Make it count.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -270,6 +272,36 @@ export default async function DashboardPage() {
           </Card>
         )}
       </div>
+
+      {training && (
+        <Card className="mb-4 border-emerald-900/50 bg-emerald-950/10">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-emerald-300">
+                <Dumbbell size={14} /> Training · from Fitness OS
+              </p>
+              <p className="mt-1.5 text-lg font-semibold text-neutral-50">
+                {training.week.sessions} of {training.week.target} sessions this week
+                {training.week.sessions >= training.week.target ? " — goal met" : ""}
+              </p>
+              <p className="mt-1 text-sm text-neutral-400">
+                Last: {training.last.title} on {training.last.date} · {training.last.sets} sets · {(training.last.tonnageKg / 1000).toFixed(1)} t
+                {training.streakWeeks ? ` · ${training.streakWeeks}-week streak` : ""} · {training.trainingDays30} training days in 30
+              </p>
+              {training.recentPrs.length > 0 && (
+                <p className="mt-2 text-sm text-neutral-200">
+                  Latest PR: {training.recentPrs[0].exercise} {training.recentPrs[0].weight} kg × {training.recentPrs[0].reps} (e1RM {Math.round(training.recentPrs[0].e1rmKg)} kg)
+                </p>
+              )}
+            </div>
+            {process.env.FITNESS_OS_URL && (
+              <a href={process.env.FITNESS_OS_URL} className="shrink-0 text-xs text-neutral-500 hover:text-neutral-300">
+                Open Fitness OS →
+              </a>
+            )}
+          </div>
+        </Card>
+      )}
 
       <Card className="mb-4 border-orange-900/40 bg-orange-950/10">
         <div className="flex flex-wrap items-start justify-between gap-3">

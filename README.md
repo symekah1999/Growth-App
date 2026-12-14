@@ -206,3 +206,11 @@ A 26-week habit consistency heatmap on Habits, a mood trend on Journal, a saving
 - `requireUser()` (src/lib/auth.ts) is called at the top of the `(app)` layout and rejects any signed-in user whose email doesn't match `OWNER_EMAIL`, even if someone else got a Supabase session cookie.
 - Every table has a `user_id` column and every query filters by it, so the schema is ready if you ever *do* want to add a second account later.
 - Keep `.env.local` out of git (it already is, via `.gitignore`) and set the same values as Vercel environment variables instead.
+
+## Fitness OS link
+
+Growth OS receives every finished workout from Fitness OS.
+
+- **Endpoint:** `POST /api/integrations/fitness` (public, but every request must carry `X-Fitness-OS-Signature: sha256=<HMAC-SHA256 of the raw body>` made with `GROWTH_OS_SECRET`; anything else gets 401).
+- **What happens:** the workout is stored in `fitness_events` (duplicates ignored), the first non-archived habit whose name mentions gym / workout / training / lifting / exercise / fitness / strength is ticked for that day, the dashboard shows a **Training** card (sessions this week vs goal, last session, streak, latest PR) and the assistant gets a `get_training_summary` tool.
+- **Setup:** run `drizzle/manual/fitness-link.sql` in the Neon SQL Editor (or `npm run db:push`), add `GROWTH_OS_SECRET` in Vercel (same value as in Fitness OS) and optionally `FITNESS_OS_URL`, redeploy, then in Fitness OS → Settings → Growth OS link paste `https://<your-growth-os>/api/integrations/fitness` and press **Send test event**.

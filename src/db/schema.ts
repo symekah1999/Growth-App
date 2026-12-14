@@ -10,6 +10,7 @@ import {
   smallint,
   primaryKey,
   index,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -352,4 +353,37 @@ export const debtPayments = pgTable(
     ...timestamps,
   },
   (t) => [index("debt_payments_debt_idx").on(t.debtId)],
+);
+
+// ---------------------------------------------------------------------------
+// FITNESS OS LINK
+// ---------------------------------------------------------------------------
+/**
+ * Events sent by Fitness OS (signed webhook, see src/app/api/integrations/fitness/route.ts).
+ * Not keyed by userId: the webhook has no session, and this app has a single owner.
+ */
+export type FitnessWorkoutPayload = {
+  type: "workout.completed";
+  date: string;
+  title: string;
+  minutes: number | null;
+  sets: number;
+  tonnageKg: number;
+  prs: { exercise: string; weight: number; reps: number; e1rmKg: number }[];
+  week: { sessions: number; target: number; goalMet: boolean };
+  streakWeeks: number;
+};
+
+export const fitnessEvents = pgTable(
+  "fitness_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventType: text("event_type").notNull(),
+    eventDate: date("event_date").notNull(),
+    /** sha256 of the raw body, so a retried delivery isn't stored twice. */
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    payload: jsonb("payload").$type<FitnessWorkoutPayload>().notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("fitness_events_date_idx").on(t.eventDate)],
 );

@@ -12,8 +12,8 @@ const KINDS: { key: CaptureItem["kind"]; label: string; icon: typeof Heart; hint
   { key: "todo", label: "To-do", icon: ListChecks, hint: "Something to do today" },
 ];
 
-export function CaptureForm({ initialText = "" }: { initialText?: string }) {
-  const [kind, setKind] = useState<CaptureItem["kind"]>("journal");
+export function CaptureForm({ initialText = "", initialKind = "journal", listen = false }: { initialText?: string; initialKind?: CaptureItem["kind"]; listen?: boolean }) {
+  const [kind, setKind] = useState<CaptureItem["kind"]>(initialKind);
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export function CaptureForm({ initialText = "" }: { initialText?: string }) {
         className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-[16px] text-neutral-100 placeholder:text-neutral-600 focus:border-indigo-500 focus:outline-none sm:text-sm"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <VoiceButton className="h-11 w-11" onText={(t) => setText((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} />
+        <VoiceButton autoStart={listen} className="h-11 w-11" onText={(t) => setText((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} />
         <button
           type="button"
           onClick={save}

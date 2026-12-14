@@ -37,7 +37,7 @@ export async function applyPlan(fd: FormData) {
   for (const raw of picks.slice(0, 30)) {
     try {
       const p = JSON.parse(raw) as { kind: string; title: string; start: number; end: number; todoId?: string };
-      if (!["deep", "todo", "habit"].includes(p.kind) || !(p.end > p.start) || p.end - p.start > 6 * 3600_000) continue;
+      if (!["deep", "todo", "habit", "training"].includes(p.kind) || !(p.end > p.start) || p.end - p.start > 6 * 3600_000) continue;
       if (nairobiDay(p.start) !== day) continue;
       const ev = await createEvent(a, { title: String(p.title).slice(0, 200), start: p.start, end: p.end, kind: p.kind, todoId: p.todoId });
       if (p.todoId) {

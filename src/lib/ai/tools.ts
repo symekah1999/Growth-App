@@ -1026,6 +1026,22 @@ define(
   },
 );
 
+// ---------------------------------------------------------------------------
+// TRAINING (from Fitness OS, read-only)
+// ---------------------------------------------------------------------------
+define(
+  {
+    name: "get_training_summary",
+    description:
+      "Get the user's strength training from their Fitness OS app: last session, sessions this week vs their weekly target, weekly streak, training days in the last 30 days and recent PRs. Use it for questions about workouts, the gym, consistency or physical health habits.",
+    input_schema: { type: "object", properties: {} },
+  },
+  async () => {
+    const { trainingSummary } = await import("@/lib/fitness");
+    return (await trainingSummary(todayISO())) ?? { message: "No workouts received from Fitness OS yet (the link may not be set up)." };
+  },
+);
+
 export const TOOLS: ToolDef[] = registry.map((r) => r.tool);
 
 export async function executeTool(name: string, input: Record<string, unknown>, userId: string): Promise<unknown> {

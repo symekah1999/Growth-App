@@ -8,7 +8,7 @@ import { flushIntents, INTENTS_EVENT, queueIntent, readIntents } from "@/lib/int
 type ServerAction = (fd: FormData) => Promise<unknown> | void;
 
 /** A short buzz on phones that support it. */
-export function haptic(ms = 10) {
+export function haptic(ms: number | number[] = 10) {
   try { navigator.vibrate?.(ms); } catch { /* not supported */ }
 }
 
@@ -267,17 +267,26 @@ export function AppStatus() {
 type Rec = { start(): void; stop(): void; abort(): void; lang: string; interimResults: boolean; continuous: boolean; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
 
 /** Speak instead of type. Calls onText with the final words; hidden where the browser can't listen. */
-export function VoiceButton({ onText, className = "" }: { onText: (t: string) => void; className?: string }) {
+export function VoiceButton({ onText, className = "", autoStart = false }: { onText: (t: string) => void; className?: string; autoStart?: boolean }) {
   const [ok, setOk] = useState(false);
   const [on, setOn] = useState(false);
   const rec = useRef<Rec | null>(null);
+  const started = useRef(false);
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
     setOk(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
     return () => rec.current?.abort();
   }, []);
+  // Opened from the "Voice capture" home-screen shortcut: start listening straight away
+  // (some browsers refuse without a tap — then the button just waits, pulsing).
+  useEffect(() => {
+    if (!ok || !autoStart || started.current) return;
+    started.current = true;
+    try { toggle(); } catch { setOn(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ok, autoStart]);
   if (!ok) return null;
-  const toggle = () => {
+  function toggle() {
     if (on) { rec.current?.stop(); return; }
     const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
     const R = (w.SpeechRecognition || w.webkitSpeechRecognition)!;
@@ -296,7 +305,7 @@ export function VoiceButton({ onText, className = "" }: { onText: (t: string) =>
     haptic(15);
     setOn(true);
     r.start();
-  };
+  }
   return (
     <button type="button" onClick={toggle} aria-pressed={on} aria-label={on ? "Stop listening" : "Speak instead of typing"} className={`flex shrink-0 items-center justify-center rounded-xl border transition ${on ? "animate-pulse border-red-500 bg-red-500/20 text-red-200" : "border-neutral-700 text-neutral-300 hover:bg-neutral-800"} ${className}`}>
       {on ? <MicOff size={17} /> : <Mic size={17} />}
@@ -305,11 +314,11 @@ export function VoiceButton({ onText, className = "" }: { onText: (t: string) =>
 }
 
 /** A text box with a microphone: speak and the words are added to it. */
-export function VoiceField({ name, placeholder, required, maxLength, className = "", inputClassName = "" }: { name: string; placeholder?: string; required?: boolean; maxLength?: number; className?: string; inputClassName?: string }) {
+export function VoiceField({ name, placeholder, required, maxLength, className = "", inputClassName = "", autoFocus }: { name: string; placeholder?: string; required?: boolean; maxLength?: number; className?: string; inputClassName?: string; autoFocus?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${className}`}>
-      <input ref={ref} name={name} placeholder={placeholder} required={required} maxLength={maxLength} aria-label={placeholder} className={`min-w-0 flex-1 ${inputClassName}`} />
+      <input ref={ref} name={name} placeholder={placeholder} required={required} maxLength={maxLength} aria-label={placeholder} autoFocus={autoFocus} className={`min-w-0 flex-1 ${inputClassName}`} />
       <VoiceButton className="h-10 w-10" onText={(t) => { if (ref.current) { ref.current.value = ref.current.value ? `${ref.current.value} ${t}` : t; ref.current.focus(); } }} />
     </div>
   );
