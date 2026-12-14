@@ -1,6 +1,7 @@
 // Gemini (Google AI Studio) backend for the assistant, via plain REST.
 // Uses the same TOOLS / executeTool as the Claude backend.
 import { TOOLS, executeTool } from "@/lib/ai/tools";
+import { CAL_TOOLS, CAL_TOOL_NAMES, CALENDAR_PROMPT, executeCalendarTool } from "@/lib/ai/calendar-tools";
 
 // Ordered model chain: the first is preferred; if it is slow/overloaded the next is tried.
 // Override with GEMINI_MODEL (single) or GEMINI_MODELS (comma-separated).
@@ -38,7 +39,7 @@ function cleanSchema(s: unknown): unknown {
   return s;
 }
 
-const FUNCTION_DECLARATIONS = TOOLS.map((t) => {
+const FUNCTION_DECLARATIONS = [...TOOLS, ...CAL_TOOLS].map((t) => {
   const schema = cleanSchema(t.input_schema) as { properties?: Record<string, unknown> };
   const hasProps = schema.properties && Object.keys(schema.properties).length > 0;
   return {
@@ -83,7 +84,7 @@ export async function runGemini(opts: {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": key },
               body: JSON.stringify({
-                systemInstruction: { parts: [{ text: opts.system }] },
+                systemInstruction: { parts: [{ text: opts.system + CALENDAR_PROMPT }] },
                 contents,
                 tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
                 generationConfig: { maxOutputTokens: 2048 },
@@ -135,7 +136,7 @@ export async function runGemini(opts: {
     const responses: Part[] = [];
     for (const c of calls) {
       const fc = c.functionCall!;
-      const result = await executeTool(fc.name, fc.args ?? {}, opts.userId);
+      const result = CAL_TOOL_NAMES.has(fc.name) ? await executeCalendarTool(fc.name, fc.args ?? {}, opts.userId) : await executeTool(fc.name, fc.args ?? {}, opts.userId);
       actionsTaken.push({ tool: fc.name, result });
       responses.push({
         functionResponse: {

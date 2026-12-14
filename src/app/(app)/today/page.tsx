@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ArrowRight, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
+import { ArrowRight, CalendarClock, Sparkles, Cake, Check, CheckCircle2, Circle, Moon, Plus, Sun, Sunrise, X } from "lucide-react";
 import { db } from "@/db";
 import { habitLogs, habits, todos } from "@/db/schema";
 import { todontLogs, todonts } from "@/db/schema-life";
@@ -14,6 +14,8 @@ import { currentPlan, loadYear, yearInfo } from "@/lib/year";
 import { addDaysISO, formatDate, todayISO } from "@/lib/utils";
 import { Card, Input } from "@/components/ui";
 import { Segments, type Segment } from "@/components/Present";
+import { activityFor, agentState } from "@/lib/agent";
+import { hhmm } from "@/lib/google";
 import { addTodoToday, logTodontToday, toggleCheckToday, toggleHabitToday, toggleTodoToday } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,8 @@ export default async function TodayPage() {
     db.select().from(todonts).where(and(eq(todonts.userId, user.id), eq(todonts.active, true))).orderBy(desc(todonts.createdAt)).catch(() => null),
     db.select().from(todontLogs).where(and(eq(todontLogs.userId, user.id), eq(todontLogs.day, today))).catch(() => []),
   ]);
+  const [agent, todayLogs] = await Promise.all([agentState(user.id, today), activityFor(user.id, today, today)]);
+  const reviewed = new Set((todayLogs ?? []).map((l) => l.eventId));
   const habitIds = habitRows.map((h) => h.id);
   const logged = new Set(
     habitIds.length
@@ -116,6 +120,37 @@ export default async function TodayPage() {
           <p className="text-sm text-neutral-400">No decisive task yet. Set it in the morning ritual, before anything else.</p>
         )}
       </Card>
+
+      {(() => {
+        if (agent.status === "unconfigured" || agent.status === "missing") return null;
+        if (agent.status !== "ok") {
+          return (
+            <Link href="/agent" className="flex items-center gap-3 rounded-2xl border border-indigo-800/40 bg-indigo-950/20 px-4 py-3 text-sm text-neutral-200 active:bg-indigo-950/40">
+              <CalendarClock size={18} className="shrink-0 text-indigo-300" />
+              <span className="flex-1">{agent.status === "disconnected" ? "Connect Google Calendar so the Day agent can plan your day" : "Day agent: reconnect Google Calendar"}</span>
+              <ArrowRight size={14} className="text-neutral-500" />
+            </Link>
+          );
+        }
+        const nowMs = Date.now();
+        const upcoming = agent.events.filter((e) => !e.allDay && e.end > nowMs).sort((x, y) => x.start - y.start);
+        const next = upcoming[0];
+        const toReview = agent.events.filter((e) => !e.allDay && e.start < nowMs && !reviewed.has(e.id)).length;
+        return (
+          <Card className="border-indigo-800/40">
+            <H2 href="/agent" linkLabel="Open agent">Day agent</H2>
+            {next ? (
+              <p className="text-sm text-neutral-100"><span className="mr-2 tabular-nums text-indigo-200">{next.start <= nowMs ? "Now" : hhmm(next.start)}</span>{next.title}{upcoming.length > 1 && <span className="text-neutral-500"> · then {upcoming.length - 1} more</span>}</p>
+            ) : (
+              <p className="text-sm text-neutral-400">Nothing else on the calendar today.</p>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Link href="/agent?v=plan" className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-sm font-medium text-white"><Sparkles size={15} /> Plan my day</Link>
+              <Link href="/agent?v=track" className="flex min-h-11 items-center justify-center rounded-xl border border-neutral-700 text-sm text-neutral-200">{toReview ? `Review ${toReview}` : "Track"}</Link>
+            </div>
+          </Card>
+        );
+      })()}
 
       <Card className="border-amber-800/30">
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-300"><Sun size={13} /> Today&apos;s word</p>

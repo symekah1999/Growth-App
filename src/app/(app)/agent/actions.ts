@@ -1,0 +1,145 @@
+"use server";
+
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/db";
+import { googleAccounts, todoBlocks } from "@/db/schema-agent";
+import { requireUser } from "@/lib/auth";
+import { nairobiToday } from "@/lib/challenge";
+import { addDaysISO } from "@/lib/utils";
+import { at, createEvent, deleteEvent, getAccount, listEvents, nairobiDay, revoke } from "@/lib/google";
+import { logActivityFor, scheduleTodoBlock } from "@/lib/agent";
+
+const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const go = (q: string) => {
+  revalidatePath("/agent");
+  revalidatePath("/today");
+  revalidatePath("/todos");
+  redirect(`/agent?${q}`);
+};
+
+async function account(userId: string) {
+  const a = await getAccount(userId);
+  if (!a || a === "missing") throw new Error("Google Calendar is not connected.");
+  return a;
+}
+
+/** Put the ticked proposals from the plan on the calendar. */
+export async function applyPlan(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const day = ISO.test(str(fd, "day")) ? str(fd, "day") : nairobiToday();
+  const picks = fd.getAll("p").map(String);
+  let n = 0;
+  for (const raw of picks.slice(0, 30)) {
+    try {
+      const p = JSON.parse(raw) as { kind: string; title: string; start: number; end: number; todoId?: string };
+      if (!["deep", "todo", "habit"].includes(p.kind) || !(p.end > p.start) || p.end - p.start > 6 * 3600_000) continue;
+      if (nairobiDay(p.start) !== day) continue;
+      const ev = await createEvent(a, { title: String(p.title).slice(0, 200), start: p.start, end: p.end, kind: p.kind, todoId: p.todoId });
+      if (p.todoId) {
+        await db.insert(todoBlocks).values({ todoId: p.todoId, userId: user.id, eventId: ev.id, startAt: new Date(p.start), endAt: new Date(p.end) })
+          .onConflictDoUpdate({ target: todoBlocks.todoId, set: { eventId: ev.id, startAt: new Date(p.start), endAt: new Date(p.end) } });
+      }
+      n++;
+    } catch { /* skip a bad one, keep going */ }
+  }
+  go(`v=plan&day=${day}&added=${n}`);
+}
+
+/** "Schedule" on a to-do row: first free slot today, else the next days. */
+export async function scheduleTodo(fd: FormData) {
+  const user = await requireUser();
+  const id = str(fd, "id", 64);
+  try {
+    await scheduleTodoBlock(user.id, id);
+  } catch (e) {
+    console.error(e);
+  }
+  revalidatePath("/todos");
+  revalidatePath("/today");
+  revalidatePath("/agent");
+}
+
+export async function unscheduleTodo(fd: FormData) {
+  const user = await requireUser();
+  const id = str(fd, "id", 64);
+  const [b] = await db.select().from(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  if (b) {
+    const a = await getAccount(user.id);
+    if (a && a !== "missing") await deleteEvent(a, b.eventId).catch(() => undefined);
+    await db.delete(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  }
+  revalidatePath("/todos");
+  revalidatePath("/agent");
+}
+
+/** Did it happen? Done / partly / skipped for one calendar event. */
+export async function logActivity(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const id = str(fd, "id", 300);
+  const day = ISO.test(str(fd, "day")) ? str(fd, "day") : nairobiToday();
+  const status = str(fd, "status", 10);
+  if (!["done", "partly", "skipped"].includes(status)) return;
+  const events = await listEvents(a, at(day, "00:00"), at(addDaysISO(day, 1), "00:00"));
+  const ev = events.find((e) => e.id === id);
+  if (!ev) return;
+  await logActivityFor(user.id, { ...ev, day }, status, str(fd, "note", 500), str(fd, "pillar", 30));
+  revalidatePath("/agent");
+  revalidatePath("/today");
+  revalidatePath("/todos");
+}
+
+export async function removeAgentEvent(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const id = str(fd, "id", 300);
+  await deleteEvent(a, id).catch(() => undefined);
+  await db.delete(todoBlocks).where(and(eq(todoBlocks.userId, user.id), eq(todoBlocks.eventId, id)));
+  go(`v=plan&day=${ISO.test(str(fd, "day")) ? str(fd, "day") : nairobiToday()}`);
+}
+
+export async function saveAgentSettings(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const num = (k: string, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, Math.round(Number(fd.get(k)) || d)));
+  const settings = {
+    dayStart: HM.test(str(fd, "dayStart")) ? str(fd, "dayStart") : "06:00",
+    dayEnd: HM.test(str(fd, "dayEnd")) ? str(fd, "dayEnd") : "21:30",
+    deepMinutes: num("deepMinutes", 30, 240, 90),
+    todoMinutes: num("todoMinutes", 10, 120, 30),
+    habitMinutes: num("habitMinutes", 10, 120, 30),
+    buffer: num("buffer", 0, 30, 10),
+  };
+  const calendarId = str(fd, "calendarId", 300) || a.calendarId;
+  await db.update(googleAccounts).set({ settings, calendarId }).where(eq(googleAccounts.userId, user.id));
+  go("v=settings&saved=1");
+}
+
+export async function disconnectGoogle() {
+  const user = await requireUser();
+  const a = await getAccount(user.id);
+  if (a && a !== "missing") {
+    await revoke(a);
+    await db.delete(googleAccounts).where(eq(googleAccounts.userId, user.id));
+  }
+  go("v=settings&disconnected=1");
+}
+
+/** Quick add from the agent page: a one-off event at a set time. */
+export async function addQuickEvent(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const title = str(fd, "title", 200);
+  const day = ISO.test(str(fd, "day")) ? str(fd, "day") : nairobiToday();
+  const time = HM.test(str(fd, "time")) ? str(fd, "time") : null;
+  const minutes = Math.min(480, Math.max(10, Math.round(Number(fd.get("minutes")) || 30)));
+  if (!title || !time) return;
+  const start = at(day, time);
+  await createEvent(a, { title, start, end: start + minutes * 60_000, kind: "event" });
+  go(`v=plan&day=${day}&added=1`);
+}

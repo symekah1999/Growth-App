@@ -37,6 +37,7 @@ import {
   Wallet,
   Settings,
   Home,
+  CalendarClock,
   type LucideIcon,
 } from "lucide-react";
 
@@ -57,6 +58,7 @@ export const NAV_SECTIONS: NavSection[] = [
     links: [
       { href: "/today", label: "Today", icon: Sun, blurb: "The next right action and today's floors" },
       { href: "/challenge/ritual", label: "Daily ritual", icon: Sunrise, blurb: "Open and close the day in 5 minutes" },
+      { href: "/agent", label: "Day agent", icon: CalendarClock, blurb: "Your calendar, planned and tracked" },
       { href: "/checkin", label: "Daily check-in", icon: ClipboardCheck, blurb: "Mood, energy and a quick note" },
       { href: "/capture", label: "Quick capture", icon: Zap, blurb: "Get it out of your head in seconds" },
       { href: "/todos", label: "To-Dos", icon: ListChecks, blurb: "Daily, monthly and yearly tasks" },

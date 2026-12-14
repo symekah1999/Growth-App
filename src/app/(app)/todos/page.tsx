@@ -2,7 +2,10 @@ import { db } from "@/db";
 import { todos } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { asc, eq } from "drizzle-orm";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, Plus, Trash2 } from "lucide-react";
+import { scheduleTodo, unscheduleTodo } from "../agent/actions";
+import { blocksFor } from "@/lib/agent";
+import { getAccount, hhmm, nairobiDay } from "@/lib/google";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
 import { DueChip, ListGroup, ListProgress, RowList } from "@/components/Lists";
@@ -23,7 +26,9 @@ const VIEWS: { key: string; scope?: TodoScope; label: string; icon: TabItem["ico
   { key: "done", label: "Done", icon: "done", hint: "Everything you've finished, filed by month.", add: "" },
 ];
 
-function Row({ t, today }: { t: Todo; today: string }) {
+type Block = { startAt: Date };
+
+function Row({ t, today, b, can }: { t: Todo; today: string; b?: Block; can: boolean }) {
   return (
     <li className="flex items-center gap-1 pr-1.5">
       <form action={toggleTodo}>
@@ -36,7 +41,22 @@ function Row({ t, today }: { t: Todo; today: string }) {
         </button>
       </form>
       <p className={`min-w-0 flex-1 py-3 text-sm leading-snug ${t.done ? "text-neutral-500 line-through" : "text-neutral-100"}`}>{t.title}</p>
-      <DueChip date={t.dueDate} today={today} done={t.done} />
+      {b && !t.done ? (
+        <form action={unscheduleTodo} className="shrink-0">
+          <input type="hidden" name="id" value={t.id} />
+          <button type="submit" title="On your calendar. Tap to take it off." className="flex items-center gap-1 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[11px] font-medium text-indigo-100">
+            <CalendarClock size={12} /> {nairobiDay(b.startAt.getTime()) === today ? "" : `${new Date(b.startAt.getTime() + 3 * 3600_000).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} `}{hhmm(b.startAt.getTime())}
+          </button>
+        </form>
+      ) : (
+        <DueChip date={t.dueDate} today={today} done={t.done} />
+      )}
+      {can && !t.done && !b && (
+        <form action={scheduleTodo}>
+          <input type="hidden" name="id" value={t.id} />
+          <button type="submit" aria-label={`Put "${t.title}" on the calendar`} title="Put it on the calendar in the next free slot" className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-800 hover:text-indigo-300"><CalendarPlus size={16} /></button>
+        </form>
+      )}
       <form action={deleteTodo}>
         <input type="hidden" name="id" value={t.id} />
         <button type="submit" aria-label={`Delete "${t.title}"`} className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-800 hover:text-red-400"><Trash2 size={15} /></button>
@@ -51,6 +71,9 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
   const today = todayISO();
   const rows = await db.select().from(todos).where(eq(todos.userId, user.id)).orderBy(asc(todos.done), asc(todos.dueDate));
 
+  const acct = process.env.GOOGLE_CLIENT_ID ? await getAccount(user.id) : null;
+  const can = !!acct && acct !== "missing";
+  const blocks = new Map<string, Block>(can ? (await blocksFor(user.id)).map((b) => [b.todoId, b]) : []);
   const view = VIEWS.find((x) => x.key === sp.v) ?? VIEWS[0];
   const open = (s: TodoScope) => rows.filter((t) => t.scope === s && !t.done).length;
   const nav: TabItem[] = VIEWS.map((x) => ({
@@ -88,13 +111,13 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
         {pending.length === 0 && doneHere.length === 0 && <EmptyState title="Nothing here yet" subtitle="Add your first task above." />}
         {pending.length === 0 && doneHere.length > 0 && <p className="rounded-2xl border border-emerald-800/40 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-200">All clear. Everything here is done.</p>}
 
-        {overdue.length > 0 && <ListGroup title="Overdue" count={overdue.length} tone="alert"><RowList>{overdue.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
-        {dueToday.length > 0 && <ListGroup title="Today" count={dueToday.length} tone="accent"><RowList>{dueToday.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
-        {upcoming.length > 0 && <ListGroup title="Coming up" count={upcoming.length}><RowList>{upcoming.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
-        {undated.length > 0 && <ListGroup title="Anytime" count={undated.length}><RowList>{undated.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList></ListGroup>}
+        {overdue.length > 0 && <ListGroup title="Overdue" count={overdue.length} tone="alert"><RowList>{overdue.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
+        {dueToday.length > 0 && <ListGroup title="Today" count={dueToday.length} tone="accent"><RowList>{dueToday.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
+        {upcoming.length > 0 && <ListGroup title="Coming up" count={upcoming.length}><RowList>{upcoming.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
+        {undated.length > 0 && <ListGroup title="Anytime" count={undated.length}><RowList>{undated.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
         {doneHere.length > 0 && (
           <ListGroup title="Done" count={doneHere.length} tone="good" collapsible hint="tap to show">
-            <RowList>{doneHere.slice(0, 30).map((t) => <Row key={t.id} t={t} today={today} />)}</RowList>
+            <RowList>{doneHere.slice(0, 30).map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList>
             {doneHere.length > 30 && <p className="mt-2 text-xs text-neutral-500">Showing the latest 30. The Done tab has them all.</p>}
           </ListGroup>
         )}
@@ -109,7 +132,7 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
       <div className="space-y-2">
         {groupBy(done, (t) => when(t).slice(0, 7)).map(([k, list], i) => (
           <Folder key={k} title={monthLabel(when(list[0]))} count={list.length} latest={list[0].title} open={i === 0} tint="bg-emerald-500/15 text-emerald-200">
-            <RowList>{list.map((t) => <Row key={t.id} t={t} today={today} />)}</RowList>
+            <RowList>{list.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList>
           </Folder>
         ))}
       </div>
