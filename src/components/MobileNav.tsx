@@ -7,6 +7,7 @@ import { ChevronLeft, Home, Layers, Library, Menu, Search, Sprout, X, Zap } from
 import { Nav } from "@/components/nav";
 import { OPEN_PALETTE_EVENT } from "@/components/CommandPalette";
 import { DensityToggle } from "@/components/DensityToggle";
+import { MotionToggle } from "@/components/MotionToggle";
 import { NAV_SECTIONS, ROOTS, locate } from "@/components/nav-data";
 
 const BAR = [
@@ -108,7 +109,7 @@ export function MobileNav({ email, signOutSlot }: { email: string; signOutSlot: 
                 })}
               </div>
               <Nav onNavigate={() => setOpen(false)} />
-              <div className="px-3 pb-1"><DensityToggle /></div>
+              <div className="space-y-1.5 px-3 pb-1"><DensityToggle /><MotionToggle /></div>
               {signOutSlot}
             </div>
           </div>

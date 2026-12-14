@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays, ClipboardCheck, Compass, Crown,
@@ -33,6 +33,50 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
   const [open, setOpen] = useState(false);
   const [edges, setEdges] = useState({ left: false, right: false });
   const current = tabs.find((t) => t.key === active) ?? tabs[0];
+  const [glider, setGlider] = useState<{ x: number; w: number; moving: boolean } | null>(null);
+  const sig = tabs.map((t) => t.key).join("|");
+
+  // Glowing glider: slides from the tab you were on to the one you picked (remembered across
+  // page loads, so it moves even when the new tab is a new page).
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => {
+      const el = row.querySelector<HTMLElement>("[data-active='true']");
+      return el ? { x: el.offsetLeft, w: el.offsetWidth } : null;
+    };
+    const next = measure();
+    if (!next) return;
+    let prev: { x: number; w: number } | null = null;
+    try { prev = JSON.parse(sessionStorage.getItem(`glider:${sig}`) ?? "null"); } catch { /* ignore */ }
+    try { sessionStorage.setItem(`glider:${sig}`, JSON.stringify(next)); } catch { /* ignore */ }
+    let raf = 0;
+    if (prev && (prev.x !== next.x || prev.w !== next.w)) {
+      setGlider({ ...prev, moving: false });
+      raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => setGlider({ ...next, moving: true })); });
+    } else setGlider({ ...next, moving: false });
+    const onResize = () => { const m = measure(); if (m) setGlider({ ...m, moving: false }); };
+    window.addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); };
+  }, [active, sig]);
+
+  // A beam runs along the bar each time the tab changes.
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    bar.classList.remove("tab-beam");
+    void bar.offsetWidth;
+    bar.classList.add("tab-beam");
+    const t = setTimeout(() => bar.classList.remove("tab-beam"), 900);
+    return () => clearTimeout(t);
+  }, [active]);
+
+  const markDirection = (key: string) => {
+    const from = tabs.filter((t) => !t.accent).findIndex((t) => t.key === active);
+    const to = tabs.filter((t) => !t.accent).findIndex((t) => t.key === key);
+    if (from < 0 || to < 0 || from === to) return;
+    try { sessionStorage.setItem(SWIPE_KEY, to > from ? "next" : "prev"); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     const row = rowRef.current;
@@ -111,7 +155,8 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
       <div ref={barRef} className="tabbar-sticky -mx-4 mb-4 border-b border-neutral-800/70 bg-neutral-950/85 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <nav ref={rowRef} aria-label="Sections" className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <nav ref={rowRef} aria-label="Sections" className="relative flex gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {glider && <span aria-hidden="true" className={`tab-glider ${glider.moving ? "moving" : ""}`} style={{ width: glider.w, transform: `translateX(${glider.x}px)` }} />}
               {tabs.map((t) => {
                 const Icon = ICONS[t.icon];
                 const on = t.key === current.key;
@@ -121,9 +166,10 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
                     href={t.href}
                     data-active={on}
                     aria-current={on ? "page" : undefined}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                    onClick={() => markDirection(t.key)}
+                    className={`relative z-[1] flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                       on
-                        ? "bg-indigo-600 text-white shadow-sm shadow-indigo-950/50"
+                        ? glider ? "text-white" : "bg-indigo-600 text-white shadow-sm shadow-indigo-950/50"
                         : t.accent
                           ? "text-amber-300 hover:bg-neutral-800"
                           : "text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
@@ -183,7 +229,7 @@ export function TabNav({ tabs, active }: { tabs: TabItem[]; active: string }) {
                       <Link
                         key={t.key}
                         href={t.href}
-                        onClick={() => setOpen(false)}
+                        onClick={() => { markDirection(t.key); setOpen(false); }}
                         className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 ${on ? "border-indigo-500/60 bg-indigo-600/15" : "border-neutral-800 hover:bg-neutral-800/60"}`}
                       >
                         <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${on ? "bg-indigo-600 text-white" : "bg-neutral-800 text-neutral-300"}`}><Icon size={15} /></span>
@@ -214,13 +260,13 @@ export function TabFooter({ tabs, active }: { tabs: TabItem[]; active: string })
   return (
     <div className="mb-12 mt-6 grid grid-cols-2 gap-2 border-t md:mb-0 border-neutral-800/70 pt-4">
       {prev ? (
-        <Link href={prev.href} className="flex min-h-12 items-center gap-2 rounded-xl border border-neutral-800 px-3 py-2 hover:bg-neutral-800/60">
+        <Link href={prev.href} onClick={() => { try { sessionStorage.setItem(SWIPE_KEY, "prev"); } catch { /* ignore */ } }} className="flex min-h-12 items-center gap-2 rounded-xl border border-neutral-800 px-3 py-2 hover:bg-neutral-800/60">
           <ArrowLeft size={16} className="shrink-0 text-neutral-500" />
           <span className="min-w-0"><span className="block text-[11px] text-neutral-500">Previous</span><span className="block truncate text-sm font-medium text-neutral-200">{prev.label}</span></span>
         </Link>
       ) : <span />}
       {next ? (
-        <Link href={next.href} className="flex min-h-12 items-center justify-end gap-2 rounded-xl border border-neutral-800 px-3 py-2 text-right hover:bg-neutral-800/60">
+        <Link href={next.href} onClick={() => { try { sessionStorage.setItem(SWIPE_KEY, "next"); } catch { /* ignore */ } }} className="flex min-h-12 items-center justify-end gap-2 rounded-xl border border-neutral-800 px-3 py-2 text-right hover:bg-neutral-800/60">
           <span className="min-w-0"><span className="block text-[11px] text-neutral-500">Next</span><span className="block truncate text-sm font-medium text-neutral-200">{next.label}</span></span>
           <ArrowRight size={16} className="shrink-0 text-neutral-500" />
         </Link>
@@ -250,7 +296,7 @@ export function TabHub({ tiles, intro }: { tiles: HubTile[]; intro?: React.React
             <Link
               key={t.key}
               href={t.href}
-              className={`group relative flex min-h-[7.5rem] flex-col justify-between overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3.5 transition hover:border-indigo-500/50 hover:bg-neutral-900 active:scale-[0.99] ${t.wide ? "col-span-2" : ""}`}
+              className={`sci-card group relative flex min-h-[7.5rem] flex-col justify-between overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3.5 transition hover:border-indigo-500/50 hover:bg-neutral-900 active:scale-[0.99] ${t.wide ? "col-span-2" : ""}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-200 group-hover:bg-indigo-500/25"><Icon size={18} /></span>

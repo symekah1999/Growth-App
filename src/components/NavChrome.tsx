@@ -41,8 +41,13 @@ export function Breadcrumbs() {
   );
 }
 
-/** Fades each new page in, so moving around feels like one app. */
+/** Each new page rises out of a slight blur while a scan line sweeps down the screen once. */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  return <div key={pathname} className="page-enter">{children}</div>;
+  return (
+    <>
+      <span key={`scan-${pathname}`} className="route-scan" aria-hidden="true" />
+      <div key={pathname} className="page-enter">{children}</div>
+    </>
+  );
 }

@@ -30,11 +30,14 @@ export function PageHeader({
           {action && <div className="shrink-0 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3 py-2">{action}</div>}
         </div>
         {/* Larger screens: the photo banner. */}
-        <div className="relative mb-4 hidden overflow-hidden rounded-2xl border border-neutral-800 bg-gradient-to-br from-indigo-950 via-neutral-900 to-neutral-950 md:block">
+        <div className="sci-card relative mb-4 hidden overflow-hidden rounded-2xl border border-neutral-800 bg-gradient-to-br from-indigo-950 via-neutral-900 to-neutral-950 md:block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />
           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/10" />
           <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/70 via-transparent to-transparent" />
+          <div className="sci-hero-grid absolute inset-0" aria-hidden="true" />
+          <div className="sci-hero-scan absolute inset-y-0 left-0" aria-hidden="true" />
+          <span aria-hidden="true" className="sci-readout absolute right-4 top-3 font-mono text-[10px] uppercase tracking-[0.2em]">{"// "}{title.replace(/[^A-Za-z0-9 ]/g, "").trim().split(/\s+/).slice(0, 3).join("_")}</span>
           <div className="relative flex min-h-[7rem] flex-wrap items-end justify-between gap-3 px-6 pb-4 pt-8">
             <div className="max-w-2xl">
               {eyebrow && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">{eyebrow}</p>}
@@ -62,7 +65,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cn(
-        "rounded-xl border border-neutral-800 bg-neutral-900/50",
+        "sci-card rounded-xl border border-neutral-800 bg-neutral-900/55 backdrop-blur-[2px]",
         // cn() doesn't merge Tailwind classes, so let callers opt out of the default padding with "p-0".
         !className?.split(/\s+/).includes("p-0") && "p-4",
         className,

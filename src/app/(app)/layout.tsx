@@ -6,6 +6,8 @@ import { MobileNav } from "@/components/MobileNav";
 import { QueueFlusher } from "@/components/QueueFlusher";
 import { CommandPalette, JumpButton } from "@/components/CommandPalette";
 import { DensityToggle } from "@/components/DensityToggle";
+import { MotionToggle } from "@/components/MotionToggle";
+import { SciBackdrop } from "@/components/SciBackdrop";
 import { Breadcrumbs, PageTransition, RouteTracker } from "@/components/NavChrome";
 import { Toaster } from "@/components/Toaster";
 import { AppStatus, PullToRefresh } from "@/components/Mobile";
@@ -17,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
+      <SciBackdrop />
       <MobileNav
         email={user.email ?? ""}
         signOutSlot={
@@ -31,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         }
       />
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col md:flex border-r border-neutral-800/80 bg-neutral-900/60">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col md:flex border-r border-neutral-800/80 bg-neutral-950/70 backdrop-blur-md">
         <div className="border-b border-neutral-800/80 px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 shadow-lg shadow-indigo-950/40">
@@ -45,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <div className="px-3 pt-3"><JumpButton className="w-full" /></div>
         <Nav />
-        <div className="px-3 pb-1"><DensityToggle /></div>
+        <div className="space-y-1.5 px-3 pb-1"><DensityToggle /><MotionToggle /></div>
         <form action={signOut} className="border-t border-neutral-800/80 p-3">
           <button
             type="submit"
@@ -56,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </button>
         </form>
       </aside>
-      <main className="min-w-0 flex-1 [overflow-x:clip] bg-[radial-gradient(ellipse_120%_60%_at_50%_-10%,rgba(99,102,241,0.08),transparent)]">
+      <main className="min-w-0 flex-1 [overflow-x:clip]">
         <div className="mx-auto max-w-6xl px-4 py-4 pb-28 sm:px-6 sm:py-5 md:pb-8 lg:px-8"><Breadcrumbs /><PageTransition>{children}</PageTransition></div>
       </main>
       <ChatWidget />

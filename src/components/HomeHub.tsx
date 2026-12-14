@@ -19,7 +19,7 @@ export function HomeHub({ home, status = {}, intro }: { home: string; status?: H
   const others = NAV_SECTIONS.filter((s) => s.key !== home && s.href);
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <header className="relative overflow-hidden rounded-2xl border border-neutral-800 bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.18),transparent_60%),linear-gradient(to_bottom_right,#111827,#0a0a0a)] px-5 py-5 sm:px-6 sm:py-6">
+      <header className="sci-card relative overflow-hidden rounded-2xl border border-neutral-800 bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.18),transparent_60%),linear-gradient(to_bottom_right,#111827,#0a0a0a)] px-5 py-5 sm:px-6 sm:py-6">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-200"><Icon size={22} /></span>
           <div className="min-w-0">
@@ -37,7 +37,7 @@ export function HomeHub({ home, status = {}, intro }: { home: string; status?: H
           const L = l.icon;
           const st = status[l.href];
           return (
-            <Link key={l.href} href={l.href} className="group flex min-h-[7.75rem] flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3.5 transition hover:border-indigo-500/50 hover:bg-neutral-900 active:scale-[0.99]">
+            <Link key={l.href} href={l.href} className="sci-card group flex min-h-[7.75rem] flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3.5 transition hover:border-indigo-500/50 hover:bg-neutral-900 active:scale-[0.99]">
               <div className="flex items-start justify-between gap-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-800 text-neutral-200 group-hover:bg-indigo-500/20 group-hover:text-indigo-100"><L size={18} /></span>
                 {st?.tone && <span className={`mt-1 h-2 w-2 rounded-full ${DOT[st.tone]}`} aria-hidden="true" />}
