@@ -21,7 +21,7 @@ function Submit({ label }: { label: string }) {
 }
 
 /** Full-screen, one-card-at-a-time flow. All steps stay mounted (hidden) so one form submits every answer. */
-export function RitualFlow({ mode, steps, action, finishLabel }: { mode: "morning" | "evening"; steps: RitualStep[]; action: (fd: FormData) => void | Promise<void>; finishLabel: string }) {
+export function RitualFlow({ mode, steps, action, finishLabel, next }: { mode: "morning" | "evening"; steps: RitualStep[]; action: (fd: FormData) => void | Promise<void>; finishLabel: string; next?: string }) {
   const [i, setI] = useState(0);
   const body = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -52,7 +52,7 @@ export function RitualFlow({ mode, steps, action, finishLabel }: { mode: "mornin
       }}
     >
       <header className="flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <Link href="/challenge" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-400 active:bg-neutral-800" aria-label="Close ritual"><X size={20} /></Link>
+        <Link href={next ?? "/challenge"} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-400 active:bg-neutral-800" aria-label="Close ritual"><X size={20} /></Link>
         <div className="flex flex-1 gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={i + 1}>
           {steps.map((s, idx) => (
             <button key={s.key} type="button" onClick={() => go(idx)} aria-label={`Step ${idx + 1}: ${s.label}`} className="h-6 flex-1">
@@ -73,6 +73,7 @@ export function RitualFlow({ mode, steps, action, finishLabel }: { mode: "mornin
           }
         }}
       >
+        {next && <input type="hidden" name="next" value={next} />}
         <div ref={body} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4">
           <div className="mx-auto w-full max-w-xl">
             {steps.map((s, idx) => (

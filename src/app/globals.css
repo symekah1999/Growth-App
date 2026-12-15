@@ -260,3 +260,20 @@ html[data-motion="off"] .sci-scan, html[data-motion="off"] .sci-hero-scan, html[
   .page-enter > div > .slide-in-right.slide-in-right.slide-in-right { animation: sci-tab-next 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   .page-enter > div > .slide-in-left.slide-in-left.slide-in-left { animation: sci-tab-prev 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 }
+
+/* App lock: nothing shows until the lock screen is passed (set before paint in the root layout). */
+html[data-locked] body { visibility: hidden; }
+html[data-locked] #app-lock { visibility: visible; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* Printing (monthly report → PDF): only the report, dark ink on white. */
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  .sci-backdrop, .sci-readout, .route-scan, aside, nav, header, .tabbar-sticky, .no-print, #app-lock, [aria-label="Breadcrumb"], button[aria-label*="assistant" i] { display: none !important; }
+  .print-area, .print-area * { color: #111 !important; background: transparent !important; box-shadow: none !important; border-color: #d4d4d4 !important; text-shadow: none !important; }
+  .print-area .print-bar { background: #4f46e5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-area section { break-inside: avoid; }
+  main > div { padding: 0 !important; max-width: none !important; }
+  .page-enter, .page-enter > div > * { animation: none !important; filter: none !important; transform: none !important; }
+}

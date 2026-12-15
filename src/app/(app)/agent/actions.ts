@@ -116,7 +116,8 @@ export async function saveAgentSettings(fd: FormData) {
     buffer: num("buffer", 0, 30, 10),
   };
   const calendarId = str(fd, "calendarId", 300) || a.calendarId;
-  await db.update(googleAccounts).set({ settings, calendarId }).where(eq(googleAccounts.userId, user.id));
+  // Keep anything else stored in settings (e.g. backup status).
+  await db.update(googleAccounts).set({ settings: { ...(a.settings ?? {}), ...settings }, calendarId }).where(eq(googleAccounts.userId, user.id));
   go("v=settings&saved=1");
 }
 

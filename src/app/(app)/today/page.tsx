@@ -103,6 +103,22 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
+      {(() => {
+        // One guided path through the day: morning until 14:00 (or until done), then the evening close.
+        const evening = hour >= 14 || mDone;
+        if (mDone && eDone) return null;
+        return (
+          <Link href={evening ? "/flow/evening" : "/flow/morning"} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-3 active:opacity-80 ${evening ? "border-indigo-700/50 bg-gradient-to-r from-indigo-600/25 to-indigo-500/5" : "border-amber-700/50 bg-gradient-to-r from-amber-500/25 to-amber-500/5"}`}>
+            {evening ? <Moon size={20} className="text-indigo-300" /> : <Sunrise size={20} className="text-amber-300" />}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-neutral-50">{evening ? "Close my day" : "Start my morning"}</span>
+              <span className="block text-xs text-neutral-400">{evening ? "Check-ins, gratitude, review and tomorrow's one thing — guided" : "Ritual, one thing, plan and deep work — guided"}</span>
+            </span>
+            <ArrowRight size={16} className="text-neutral-400" />
+          </Link>
+        );
+      })()}
+
       {rituals !== null && (
         <div className="grid grid-cols-2 gap-2">
           <Link href="/challenge/ritual?mode=morning" className={`flex min-h-16 flex-col justify-center rounded-xl border px-4 py-3 active:opacity-80 ${mDone ? "border-emerald-800/60 bg-emerald-500/5" : "border-amber-700/50 bg-amber-500/10"}`}>

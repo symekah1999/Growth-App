@@ -10,7 +10,9 @@ import { DEFAULT_AGENT_SETTINGS, googleAccounts, type AgentSettings } from "@/db
 
 export const TZ = "Africa/Nairobi";
 export const OFFSET = "+03:00";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.readonly"];
+// drive.file: only files this app creates (the weekly backups) — it can't see anything else in your Drive.
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.readonly", DRIVE_SCOPE];
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
@@ -92,6 +94,12 @@ async function accessToken(a: Account): Promise<string> {
   a.accessToken = t.access_token;
   a.expiresAt = expiresAt;
   return t.access_token;
+}
+
+/** Any Google API (absolute URL) with this account's token. Returns the raw Response. */
+export async function gfetch(a: Account, url: string, init: RequestInit = {}, timeoutMs = 30_000) {
+  const token = await accessToken(a);
+  return fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
 }
 
 async function api<T>(a: Account, path: string, init: RequestInit = {}): Promise<T> {

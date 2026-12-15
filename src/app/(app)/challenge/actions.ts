@@ -255,7 +255,7 @@ export async function completeMorning(fd: FormData) {
   await db.insert(challengeProverbs).values({ userId: user.id, day, ...values }).onConflictDoUpdate({ target: [challengeProverbs.userId, challengeProverbs.day], set: values }).catch(() => null);
   refresh();
   revalidatePath("/today");
-  redirect("/challenge?tab=today&ritual=morning");
+  redirect(/^\/flow\/(morning|evening)$/.test(str(fd, "next", 20)) ? `${str(fd, "next", 20)}?done=ritual` : "/challenge?tab=today&ritual=morning");
 }
 
 export async function completeEvening(fd: FormData) {
@@ -316,7 +316,7 @@ export async function completeEvening(fd: FormData) {
     .onConflictDoUpdate({ target: [challengeRituals.userId, challengeRituals.day, challengeRituals.kind], set: { answers, completedAt: new Date() } });
   refresh();
   for (const p of ["/today", "/habits", "/todont", "/dashboard"]) revalidatePath(p);
-  redirect("/challenge?tab=today&ritual=evening");
+  redirect(/^\/flow\/(morning|evening)$/.test(str(fd, "next", 20)) ? `${str(fd, "next", 20)}?done=ritual` : "/challenge?tab=today&ritual=evening");
 }
 
 /** Restart the challenge clock from a new start date. Logs, reviews and reflections are kept; only the run-specific monthly ticks (and optionally the scorecard) are cleared. */

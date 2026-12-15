@@ -5,7 +5,7 @@ import { date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from
  * SQL: drizzle/manual/agent.sql (run once in the Neon SQL editor).
  */
 
-export type AgentSettings = { dayStart: string; dayEnd: string; todoMinutes: number; deepMinutes: number; habitMinutes: number; buffer: number };
+export type AgentSettings = { dayStart: string; dayEnd: string; todoMinutes: number; deepMinutes: number; habitMinutes: number; buffer: number; lastBackupAt?: string; backupFolderId?: string; backupError?: string };
 export const DEFAULT_AGENT_SETTINGS: AgentSettings = { dayStart: "06:00", dayEnd: "21:30", todoMinutes: 30, deepMinutes: 90, habitMinutes: 30, buffer: 10 };
 
 /** One Google account per owner. The refresh token is stored encrypted (AES-256-GCM). */

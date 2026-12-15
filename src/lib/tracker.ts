@@ -80,7 +80,7 @@ export async function loadPrefs(userId: string): Promise<{ prefs: TrackerPrefs; 
 }
 
 /** The set of dates each practice was done, over the last ~26 weeks. */
-async function activity(userId: string, since: string): Promise<Record<string, Set<string>>> {
+export async function activity(userId: string, since: string): Promise<Record<string, Set<string>>> {
   const q = <T>(p: PromiseLike<T[]>) => attempt(p, [] as T[]);
   const [rituals, cdays, pillars, proverbs, rules, shDays, shWeeks, gratitude, journal, lessons, acts, done, habitRows, tdLogs, workouts] = await Promise.all([
     q(db.select({ day: challengeRituals.day, kind: challengeRituals.kind }).from(challengeRituals).where(and(eq(challengeRituals.userId, userId), gte(challengeRituals.day, since)))),

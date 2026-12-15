@@ -7,6 +7,8 @@ export type CoachReview = {
   slipped: string[];
   focus: string[];
   verse?: string;
+  /** How last week's three focus points went, judged from this week's data. */
+  followUp?: { focus: string; verdict: "done" | "partly" | "missed"; note: string }[];
 };
 
 export const coachReviews = pgTable(

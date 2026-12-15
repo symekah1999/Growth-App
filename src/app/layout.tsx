@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var d=localStorage.getItem("growth-os-density");if(d==="comfortable")document.documentElement.dataset.density=d;var m=localStorage.getItem("growth-os-motion");if(m==="calm"||m==="off")document.documentElement.dataset.motion=m}catch(e){}`,
+            __html: `try{var d=localStorage.getItem("growth-os-density");if(d==="comfortable")document.documentElement.dataset.density=d;var m=localStorage.getItem("growth-os-motion");if(m==="calm"||m==="off")document.documentElement.dataset.motion=m;if(localStorage.getItem("growthos.lock")&&sessionStorage.getItem("growthos.unlocked")!=="1"&&!["/login","/auth","/privacy","/terms"].some(function(p){return location.pathname.indexOf(p)===0}))document.documentElement.dataset.locked="1"}catch(e){}`,
           }}
         />
       </head>

@@ -43,6 +43,8 @@ import {
   Home,
   CalendarClock,
   type LucideIcon,
+  Moon,
+  ShieldCheck,
 } from "lucide-react";
 
 export type LinkDef = { href: string; label: string; icon: LucideIcon; blurb?: string };
@@ -61,6 +63,8 @@ export const NAV_SECTIONS: NavSection[] = [
     blurb: "Your day: rituals, the next action, habits and capture.",
     links: [
       { href: "/today", label: "Today", icon: Sun, blurb: "The next right action and today's floors" },
+      { href: "/flow/morning", label: "Start my morning", icon: Sunrise, blurb: "Ritual, one thing, plan and deep work — guided" },
+      { href: "/flow/evening", label: "Close my day", icon: Moon, blurb: "Check-ins, gratitude, review and tomorrow — guided" },
       { href: "/challenge/ritual", label: "Daily ritual", icon: Sunrise, blurb: "Open and close the day in 5 minutes" },
       { href: "/agent", label: "Day agent", icon: CalendarClock, blurb: "Your calendar, planned and tracked" },
       { href: "/focus", label: "Deep work", icon: Timer, blurb: "A focus timer on your one thing" },
@@ -86,6 +90,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/goals", label: "Goals", icon: Target, blurb: "Outcomes with pace and progress" },
       { href: "/systems", label: "Life Systems", icon: Compass, blurb: "The systems that run your life" },
       { href: "/review", label: "Weekly review", icon: CalendarCheck, blurb: "Sunday: look back, plan ahead" },
+      { href: "/insights", label: "Insights", icon: Lightbulb, blurb: "Patterns, the monthly report and every look-back" },
       { href: "/tracker", label: "Practice tracker", icon: Activity, blurb: "Every practice against its weekly target" },
       { href: "/progress", label: "Progress", icon: Trophy, blurb: "Streaks, wins and milestones" },
       { href: "/character", label: "Character sheet", icon: Medal, blurb: "Your levels and stats, earned by doing" },
@@ -140,6 +145,7 @@ export const NAV_SECTIONS: NavSection[] = [
     links: [
       { href: "/chat", label: "Assistant", icon: Bot, blurb: "Ask about your data" },
       { href: "/reminders", label: "Reminders", icon: Bell, blurb: "Morning, deep work and evening nudges" },
+      { href: "/setup", label: "Setup & safety", icon: ShieldCheck, blurb: "Database steps, keys, backups and app lock" },
       { href: "/tidy", label: "Tidy up", icon: CopyCheck, blurb: "Find and merge anything stored twice" },
       { href: "/export", label: "Backup & export", icon: Archive, blurb: "Download everything" },
       { href: "/install", label: "Install app", icon: Download, blurb: "Phone and desktop" },

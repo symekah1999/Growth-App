@@ -73,11 +73,18 @@ export async function coachFacts(userId: string, today = nairobiToday()) {
 
 const SYSTEM = `You are the weekly coach inside Growth OS, the private personal growth app of Shadrack, a 27-year-old in Nairobi (data scientist, property manager, man of faith).
 Write like a wise, direct mentor who respects him: specific, warm, never generic or flattering. Ground every point in the numbers you are given; do not invent data.
-Reply with JSON only: {"headline": string (one sentence verdict on the week), "worked": string[] (2-3 specific wins), "slipped": string[] (1-3 honest misses with the likely cause), "focus": string[] (exactly 3 concrete actions for next week, each starting with a verb), "verse": string (one short KJV verse with reference that fits the week)}.
+If "lastWeekFocus" is given, judge each of those focus points honestly against this week's data and return them as "followUp".
+Reply with JSON only: {"followUp": [{"focus": string, "verdict": "done" | "partly" | "missed", "note": string (one short sentence of evidence)}] (only when lastWeekFocus was given), "headline": string (one sentence verdict on the week), "worked": string[] (2-3 specific wins), "slipped": string[] (1-3 honest misses with the likely cause), "focus": string[] (exactly 3 concrete actions for next week, each starting with a verb), "verse": string (one short KJV verse with reference that fits the week)}.
 Keep each item under 30 words.`;
 
 export async function writeCoach(userId: string, today = nairobiToday()) {
-  const facts = await coachFacts(userId, today);
+  const weekStart = weekStartOf(today);
+  // Memory: last week's review, so the coach follows up on what it asked for.
+  const prev = await attempt(
+    db.select().from(coachReviews).where(and(eq(coachReviews.userId, userId), lte(coachReviews.weekStart, addDaysISO(weekStart, -1)))).orderBy(desc(coachReviews.weekStart)).limit(1),
+    [] as CoachRow[],
+  );
+  const facts = { ...(await coachFacts(userId, today)), ...(prev[0] ? { lastWeekFocus: prev[0].content.focus } : {}) };
   const out = await generateJSON<CoachReview>(SYSTEM, `Here is my week as data:\n${JSON.stringify(facts, null, 1)}`);
   const content: CoachReview = {
     headline: String(out.headline ?? "").slice(0, 300),
@@ -85,9 +92,11 @@ export async function writeCoach(userId: string, today = nairobiToday()) {
     slipped: (out.slipped ?? []).map(String).slice(0, 4),
     focus: (out.focus ?? []).map(String).slice(0, 3),
     verse: out.verse ? String(out.verse).slice(0, 300) : undefined,
+    followUp: prev[0] && Array.isArray(out.followUp)
+      ? out.followUp.slice(0, 3).map((f) => ({ focus: String(f.focus ?? "").slice(0, 200), verdict: (["done", "partly", "missed"] as const).find((v) => v === f.verdict) ?? "partly", note: String(f.note ?? "").slice(0, 200) }))
+      : undefined,
   };
   if (!content.headline || !content.focus.length) throw new Error("The coach gave an empty answer. Try again in a minute.");
-  const weekStart = weekStartOf(today);
   await db
     .insert(coachReviews)
     .values({ userId, weekStart, content, facts })

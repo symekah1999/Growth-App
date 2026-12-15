@@ -20,7 +20,7 @@ import {
 } from "@/db/schema";
 import { gratitudeEntries } from "@/db/schema-gratitude";
 import { lifeLessons } from "@/db/schema-lessons";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 export type Row = Record<string, unknown>;
 export type Section = { key: string; label: string; rows: Row[]; missing?: boolean };
@@ -86,7 +86,42 @@ export async function collectExport(userId: string): Promise<Section[]> {
     s("recovery_resets", "Recovery resets", resets),
     s("recovery_checkins", "Recovery check-ins", checkins),
     s("chat_messages", "Assistant chat history", chatR),
+    ...(await moreSections(userId)),
   ];
+}
+
+/**
+ * Everything added after the first export: the challenge, rituals, to-don'ts, My year, Rules to live
+ * by, SHADAYU, the Day agent, coach, tracker, recovery plans and goal history. Read with plain SQL
+ * by table name so a table that hasn't been created yet is simply reported as missing.
+ */
+const MORE: [string, string, string?][] = [
+  ["challenge_plan", "Challenge plan"], ["challenge_days", "Challenge days"], ["challenge_rule_checks", "Challenge rule checks"],
+  ["challenge_reviews", "Challenge reviews"], ["challenge_setbacks", "Challenge setbacks"], ["challenge_scorecard", "Challenge scorecard"],
+  ["challenge_rule_weeks", "Challenge rule weeks"], ["challenge_proverbs", "Proverbs log"], ["challenge_wild", "Apex animals log"],
+  ["challenge_pillars", "Ten pillars log"], ["challenge_rituals", "Morning & evening rituals"],
+  ["todonts", "To-don'ts"], ["todont_logs", "To-don't logs"], ["my_affirmations", "My affirmations"],
+  ["year_plans", "My year plans"], ["year_reviews", "My year reviews"], ["rule_reflections", "Rules to live by"], ["growth_trials", "Growth challenges"],
+  ["shadayu_days", "SHADAYU nightly Tribunal"], ["shadayu_weeks", "SHADAYU weekly Council"], ["shadayu_profile", "SHADAYU profile"], ["shadayu_entries", "SHADAYU decisions & entries"],
+  ["todo_blocks", "Calendar blocks for to-dos"], ["activity_logs", "Day agent activity log"], ["coach_reviews", "Weekly coach reviews"],
+  ["tracker_settings", "Practice tracker targets"], ["recovery_plans", "Recovery plans"], ["goal_events", "Goal timeline history"],
+  ["reminder_settings", "Reminder settings"], ["fitness_events", "Fitness OS workouts", "all"],
+];
+
+async function moreSections(userId: string): Promise<Section[]> {
+  return Promise.all(
+    MORE.map(async ([table, label, scope]) => {
+      try {
+        // Table names come from the fixed list above, never from input.
+        const q = scope === "all" ? sql.raw(`select * from "${table}"`) : sql`select * from ${sql.raw(`"${table}"`)} where user_id = ${userId}`;
+        const res = (await db.execute(q)) as unknown as { rows?: Row[] } | Row[];
+        const rows = Array.isArray(res) ? res : (res.rows ?? []);
+        return { key: table, label, rows, missing: false };
+      } catch {
+        return { key: table, label, rows: [], missing: true };
+      }
+    }),
+  );
 }
 
 function cell(v: unknown): string {

@@ -41,7 +41,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   </label>
 );
 
-export default async function RitualPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+export default async function RitualPage({ searchParams }: { searchParams: Promise<{ mode?: string; next?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const today = nairobiToday();
@@ -391,5 +391,7 @@ export default async function RitualPage({ searchParams }: { searchParams: Promi
     ];
   }
 
-  return <RitualFlow mode={mode} steps={steps} action={action} finishLabel={finishLabel} />;
+  // Opened from a guided flow (/flow/morning or /flow/evening): finish back there.
+  const next = sp.next && /^\/flow\/(morning|evening)$/.test(sp.next) ? sp.next : undefined;
+  return <RitualFlow mode={mode} steps={steps} action={action} finishLabel={finishLabel} next={next} />;
 }

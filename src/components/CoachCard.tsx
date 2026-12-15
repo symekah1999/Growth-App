@@ -39,6 +39,19 @@ export function CoachCard({ row, missing, error, compact, back = "/review" }: { 
       ) : (
         <div className="mt-3 space-y-3">
           <p className="text-base font-medium leading-snug text-neutral-50">{row.content.headline}</p>
+          {!compact && row.content.followUp && row.content.followUp.length > 0 && (
+            <div className="rounded-xl border border-neutral-800 bg-neutral-950/40 p-3">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">Last week&apos;s focus, followed up</p>
+              <ul className="space-y-1.5">
+                {row.content.followUp.map((f, i) => (
+                  <li key={i} className="flex gap-2 text-sm">
+                    <span className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase ${f.verdict === "done" ? "bg-emerald-500/15 text-emerald-300" : f.verdict === "partly" ? "bg-amber-500/15 text-amber-300" : "bg-rose-500/15 text-rose-300"}`}>{f.verdict}</span>
+                    <span className="min-w-0"><span className="text-neutral-200">{f.focus}</span>{f.note && <span className="block text-xs text-neutral-500">{f.note}</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {!compact && (
             <div className="grid gap-3 sm:grid-cols-2">
               <List icon={<CheckCircle2 size={13} />} title="What worked" items={row.content.worked} tone="text-emerald-300" />
