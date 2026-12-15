@@ -11,6 +11,7 @@ export const OPEN_PALETTE_EVENT = "growth-os-open-palette";
 const ALIASES: Record<string, string> = {
   "/agent": "calendar google schedule plan my day time block events meetings track activities agent",
   "/shadayu": "constitution philosophy council seven laws oath tribunal rite chapters emergency unconquerable spirit",
+  "/tracker": "tracker practices rules to live by consistency streaks targets scoreboard track adherence heatmap",
   "/tidy": "duplicates duplicate merge clean tidy overlap twice repeated",
   "/focus": "deep work focus timer pomodoro concentrate block",
   "/character": "character sheet level xp stats rpg game attributes rank",

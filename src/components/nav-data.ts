@@ -1,4 +1,5 @@
 import {
+  Activity,
   CopyCheck,
   Timer,
   Medal,
@@ -85,6 +86,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/goals", label: "Goals", icon: Target, blurb: "Outcomes with pace and progress" },
       { href: "/systems", label: "Life Systems", icon: Compass, blurb: "The systems that run your life" },
       { href: "/review", label: "Weekly review", icon: CalendarCheck, blurb: "Sunday: look back, plan ahead" },
+      { href: "/tracker", label: "Practice tracker", icon: Activity, blurb: "Every practice against its weekly target" },
       { href: "/progress", label: "Progress", icon: Trophy, blurb: "Streaks, wins and milestones" },
       { href: "/character", label: "Character sheet", icon: Medal, blurb: "Your levels and stats, earned by doing" },
       { href: "/trends", label: "Trends", icon: TrendingUp, blurb: "Charts over weeks and months" },
