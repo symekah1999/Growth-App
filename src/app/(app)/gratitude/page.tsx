@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { DupNotice } from "@/components/DupNotice";
 import { addDaysISO, todayISO } from "@/lib/utils";
 import Link from "next/link";
 import { Button, Card, EmptyState, PageHeader, Select, Textarea } from "@/components/ui";
@@ -133,6 +134,7 @@ export default async function GratitudePage({ searchParams }: { searchParams: Pr
               <p className="text-[11px] uppercase tracking-wide text-neutral-400">Streak</p>
               <p className="flex items-center justify-end gap-1 text-xl font-semibold text-white">
                 <Flame size={16} className="text-orange-400" />
+      <DupNotice userId={user.id} sections={["gratitude"]} back="/gratitude" />
                 {streak}
               </p>
             </div>

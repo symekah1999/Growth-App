@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { addTodoOnce } from "@/lib/todos";
 import { habitLogs, habits, journalEntries, todos } from "@/db/schema";
 import { lifeLessons } from "@/db/schema-lessons";
@@ -59,7 +60,7 @@ export async function saveCheckin(formData: FormData) {
 
   if (mode === "morning") {
     const intention = String(formData.get("intention") ?? "").trim();
-    if (intention) {
+    if (intention && !(await exists(journalEntries, and(eq(journalEntries.userId, user.id), eq(journalEntries.entryDate, today), sameText(journalEntries.body, intention.slice(0, 4000)))))) {
       await db.insert(journalEntries).values({
         userId: user.id,
         title: "Morning intention",
@@ -72,7 +73,7 @@ export async function saveCheckin(formData: FormData) {
   } else {
     const reflection = String(formData.get("reflection") ?? "").trim();
     const rawMood = String(formData.get("mood") ?? "");
-    if (reflection) {
+    if (reflection && !(await exists(journalEntries, and(eq(journalEntries.userId, user.id), eq(journalEntries.entryDate, today), sameText(journalEntries.body, reflection.slice(0, 4000)))))) {
       await db.insert(journalEntries).values({
         userId: user.id,
         title: "Evening reflection",

@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { savingsContributions, savingsPlans } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, desc, eq } from "drizzle-orm";
@@ -41,6 +42,7 @@ export default async function SavingsPage() {
     <div>
       <PageHeader
         image={photoUrl("savings")} title="Savings" subtitle="Build and track progress toward specific savings goals." />
+      <DupNotice userId={user.id} sections={["savings", "contributions"]} back="/savings" />
 
       <Card className="mb-6">
         <form action={createPlan} className="space-y-3">

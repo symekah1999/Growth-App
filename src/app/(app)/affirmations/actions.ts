@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { exists, sameText } from "@/lib/dedupe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -27,7 +28,8 @@ export async function addMyAffirmation(fd: FormData) {
   const user = await requireUser();
   const text = str(fd, "text");
   if (!text) return;
-  await db.insert(myAffirmations).values({ userId: user.id, text, category: "mine" });
+  if (!(await exists(myAffirmations, and(eq(myAffirmations.userId, user.id), sameText(myAffirmations.text, text)))))
+    await db.insert(myAffirmations).values({ userId: user.id, text, category: "mine" });
   done("#mine");
 }
 

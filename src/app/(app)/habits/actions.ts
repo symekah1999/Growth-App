@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { habitLogs, habits } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
@@ -17,7 +18,8 @@ export async function createHabit(formData: FormData) {
   const targetPerWeek = Number(formData.get("targetPerWeek") ?? 7);
   const color = String(formData.get("color") ?? "#6366f1");
 
-  await db.insert(habits).values({ userId: user.id, name, description, frequency, targetPerWeek, color });
+  if (!(await exists(habits, and(eq(habits.userId, user.id), eq(habits.archived, false), sameText(habits.name, name)))))
+    await db.insert(habits).values({ userId: user.id, name, description, frequency, targetPerWeek, color });
   revalidatePath("/habits");
   redirect("/habits?v=today&saved=1");
 }

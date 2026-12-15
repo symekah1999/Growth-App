@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { exists, sameText } from "@/lib/dedupe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -28,7 +29,8 @@ export async function addTodont(fd: FormData) {
   const text = str(fd, "text", 200);
   if (!text) return;
   const category = TODONT_CATEGORIES.some((c) => c.key === str(fd, "category")) ? str(fd, "category") : "life";
-  await db.insert(todonts).values({ userId: user.id, text, why: str(fd, "why"), instead: str(fd, "instead"), category });
+  if (!(await exists(todonts, and(eq(todonts.userId, user.id), eq(todonts.active, true), sameText(todonts.text, text)))))
+    await db.insert(todonts).values({ userId: user.id, text, why: str(fd, "why"), instead: str(fd, "instead"), category });
   revalidatePath("/todont");
   redirect("/todont?v=today&saved=1");
 }
@@ -37,7 +39,8 @@ export async function addSuggestedTodont(fd: FormData) {
   const user = await requireUser();
   const s = TODONT_SUGGESTIONS.find((x) => x.key === str(fd, "key"));
   if (!s) return;
-  await db.insert(todonts).values({ userId: user.id, text: s.text, why: s.why, instead: s.instead, category: s.category });
+  if (!(await exists(todonts, and(eq(todonts.userId, user.id), eq(todonts.active, true), sameText(todonts.text, s.text)))))
+    await db.insert(todonts).values({ userId: user.id, text: s.text, why: s.why, instead: s.instead, category: s.category });
   await done("#suggestions");
 }
 
@@ -86,6 +89,7 @@ export async function addViceTodont(fd: FormData) {
   const user = await requireUser();
   const vice = str(fd, "vice", 180);
   if (!vice) return;
-  await db.insert(todonts).values({ userId: user.id, text: `Don't: ${vice}`, why: "On my 6-Month Challenge vice list.", instead: "", category: "life" });
+  if (!(await exists(todonts, and(eq(todonts.userId, user.id), eq(todonts.active, true), sameText(todonts.text, `Don't: ${vice}`)))))
+    await db.insert(todonts).values({ userId: user.id, text: `Don't: ${vice}`, why: "On my 6-Month Challenge vice list.", instead: "", category: "life" });
   await done("#today");
 }

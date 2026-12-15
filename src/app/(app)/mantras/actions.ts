@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { coreValues, mantras } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, eq } from "drizzle-orm";
@@ -10,7 +11,8 @@ export async function addMantra(formData: FormData) {
   const user = await requireUser();
   const text = String(formData.get("text") ?? "").trim();
   if (!text) return;
-  await db.insert(mantras).values({ userId: user.id, text });
+  if (!(await exists(mantras, and(eq(mantras.userId, user.id), sameText(mantras.text, text)))))
+    await db.insert(mantras).values({ userId: user.id, text });
   revalidatePath("/mantras");
 }
 
@@ -26,7 +28,8 @@ export async function addValue(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   if (!title) return;
   const description = String(formData.get("description") ?? "").trim() || null;
-  await db.insert(coreValues).values({ userId: user.id, title, description });
+  if (!(await exists(coreValues, and(eq(coreValues.userId, user.id), sameText(coreValues.title, title)))))
+    await db.insert(coreValues).values({ userId: user.id, title, description });
   revalidatePath("/mantras");
 }
 

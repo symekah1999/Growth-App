@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { exists, sameText } from "@/lib/dedupe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -80,7 +81,8 @@ export async function saveDecision(fd: FormData) {
   if (!title) return;
   const data: Record<string, string> = { verdict: str(fd, "verdict", 2000) };
   for (const s of COUNCIL) data[s.key] = str(fd, `q_${s.key}`, 1000);
-  await db.insert(shadayuEntries).values({ userId: user.id, kind: "decision", title, data, status: data.verdict ? "decided" : "open", day: nairobiToday() });
+  if (!(await exists(shadayuEntries, and(eq(shadayuEntries.userId, user.id), eq(shadayuEntries.kind, "decision"), eq(shadayuEntries.day, nairobiToday()), sameText(shadayuEntries.title, title)))))
+    await db.insert(shadayuEntries).values({ userId: user.id, kind: "decision", title, data, status: data.verdict ? "decided" : "open", day: nairobiToday() });
   go("council7", "&saved=1#decisions");
 }
 
@@ -93,7 +95,8 @@ export async function saveEmergency(fd: FormData) {
   data.notControl = str(fd, "notControl", 2000);
   data.floors = FLOORS.filter((_, i) => fd.get(`floor_${i}`) === "on").join(", ");
   data.who = str(fd, "who", 200);
-  await db.insert(shadayuEntries).values({ userId: user.id, kind: "emergency", title, data, status: "open", day: nairobiToday() });
+  if (!(await exists(shadayuEntries, and(eq(shadayuEntries.userId, user.id), eq(shadayuEntries.kind, "emergency"), eq(shadayuEntries.day, nairobiToday()), sameText(shadayuEntries.title, title)))))
+    await db.insert(shadayuEntries).values({ userId: user.id, kind: "emergency", title, data, status: "open", day: nairobiToday() });
   go("emergency", "&saved=1#log");
 }
 
@@ -101,7 +104,8 @@ export async function proposeAmendment(fd: FormData) {
   const user = await requireUser();
   const text = str(fd, "text", 2000);
   if (!text) return;
-  await db.insert(shadayuEntries).values({ userId: user.id, kind: "amendment", title: text, data: { reason: str(fd, "reason", 2000), test: str(fd, "test", 40) }, status: "proposed", day: nairobiToday() });
+  if (!(await exists(shadayuEntries, and(eq(shadayuEntries.userId, user.id), eq(shadayuEntries.kind, "amendment"), sameText(shadayuEntries.title, text)))))
+    await db.insert(shadayuEntries).values({ userId: user.id, kind: "amendment", title: text, data: { reason: str(fd, "reason", 2000), test: str(fd, "test", 40) }, status: "proposed", day: nairobiToday() });
   go("constitution", "#amendments");
 }
 

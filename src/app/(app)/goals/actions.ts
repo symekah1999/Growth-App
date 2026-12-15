@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { goalMilestones, goals } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, eq } from "drizzle-orm";
@@ -15,7 +16,8 @@ export async function createGoal(formData: FormData) {
   const category = String(formData.get("category") ?? "general").trim() || "general";
   const targetDate = String(formData.get("targetDate") ?? "") || null;
 
-  await db.insert(goals).values({ userId: user.id, title, description, category, targetDate });
+  if (!(await exists(goals, and(eq(goals.userId, user.id), eq(goals.status, "active"), sameText(goals.title, title)))))
+    await db.insert(goals).values({ userId: user.id, title, description, category, targetDate });
   revalidatePath("/goals");
 }
 
@@ -60,7 +62,8 @@ export async function addMilestone(goalId: string, formData: FormData) {
   if (!title) return;
   const dueDate = String(formData.get("dueDate") ?? "") || null;
 
-  await db.insert(goalMilestones).values({ goalId, title, dueDate });
+  if (!(await exists(goalMilestones, and(eq(goalMilestones.goalId, goalId), sameText(goalMilestones.title, title)))))
+    await db.insert(goalMilestones).values({ goalId, title, dueDate });
   revalidatePath(`/goals/${goalId}`);
 }
 

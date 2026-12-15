@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { journalEntries } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, asc, desc, eq, gte, ilike, or } from "drizzle-orm";
@@ -99,6 +100,7 @@ export default async function JournalPage({
         title="Journal"
         subtitle="A private record of how things are actually going."
       />
+      <DupNotice userId={user.id} sections={["journal"]} back="/journal" />
 
       <Card className="mb-6">
         {prompt && (

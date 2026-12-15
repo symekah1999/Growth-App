@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { goals } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, desc, eq } from "drizzle-orm";
@@ -60,6 +61,7 @@ export default async function GoalsPage({
     <div>
       <PageHeader
         image={photoUrl("goals")} title="Goals" subtitle="What you're building toward, with deadlines that keep you honest." />
+      <DupNotice userId={user.id} sections={["goals", "milestones"]} back="/goals" />
 
       <Card className="mb-6">
         <form action={createGoal} className="space-y-3">

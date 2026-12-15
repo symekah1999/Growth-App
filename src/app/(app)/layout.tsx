@@ -8,6 +8,7 @@ import { CommandPalette, JumpButton } from "@/components/CommandPalette";
 import { DensityToggle } from "@/components/DensityToggle";
 import { MotionToggle } from "@/components/MotionToggle";
 import { SciBackdrop } from "@/components/SciBackdrop";
+import { SubmitGuard } from "@/components/SubmitGuard";
 import { Breadcrumbs, PageTransition, RouteTracker } from "@/components/NavChrome";
 import { Toaster } from "@/components/Toaster";
 import { AppStatus, PullToRefresh } from "@/components/Mobile";
@@ -64,6 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
       <ChatWidget />
       <QueueFlusher />
+      <SubmitGuard />
       <CommandPalette />
       <RouteTracker />
       <PullToRefresh />

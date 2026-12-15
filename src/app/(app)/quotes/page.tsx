@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { ActionButton } from "@/components/ActionButton";
 import { makeMantra } from "../links/actions";
 import { quotes } from "@/db/schema";
@@ -57,6 +58,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         title="Quotes"
         subtitle={`${QUOTE_LIBRARY.length} quotes across ${QUOTE_CATEGORIES.length} themes, plus your own collection.`}
       />
+      <DupNotice userId={user.id} sections={["quotes"]} back="/quotes" />
 
       {qotd && (
         <Card className="mb-6 border-amber-900/60 bg-amber-950/10">

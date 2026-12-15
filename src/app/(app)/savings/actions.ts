@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText, justNow } from "@/lib/dedupe";
 import { savingsContributions, savingsPlans } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
@@ -16,7 +17,8 @@ export async function createPlan(formData: FormData) {
   const targetDate = String(formData.get("targetDate") ?? "") || null;
   const notes = String(formData.get("notes") ?? "").trim() || null;
 
-  await db.insert(savingsPlans).values({ userId: user.id, name, targetAmount, currency, targetDate, notes });
+  if (!(await exists(savingsPlans, and(eq(savingsPlans.userId, user.id), eq(savingsPlans.archived, false), sameText(savingsPlans.name, name)))))
+    await db.insert(savingsPlans).values({ userId: user.id, name, targetAmount, currency, targetDate, notes });
   revalidatePath("/savings");
 }
 
@@ -29,7 +31,9 @@ export async function addContribution(formData: FormData) {
 
   if (Number(amount) <= 0) return;
 
-  await db.insert(savingsContributions).values({ planId, amount, contributedOn, note });
+  // Same amount on the same plan and day saved again within two minutes = a double tap.
+  if (!(await exists(savingsContributions, and(eq(savingsContributions.planId, planId), eq(savingsContributions.amount, amount), eq(savingsContributions.contributedOn, contributedOn), justNow(savingsContributions.createdAt)))))
+    await db.insert(savingsContributions).values({ planId, amount, contributedOn, note });
   revalidatePath("/savings");
 }
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DupNotice } from "@/components/DupNotice";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { Check, Flame, Plus, X } from "lucide-react";
 import { db } from "@/db";
@@ -132,6 +133,7 @@ export default async function TodontPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader image={photoUrl("recovery")} eyebrow="To-don't list" title="What I refuse to do" subtitle="Knowing what to avoid is half of discipline. Hold the line one day at a time." />
+      <DupNotice userId={user.id} sections={["todonts"]} back="/todont" />
 
       {missing && (
         <Card className="mb-4 border-amber-700/50">

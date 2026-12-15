@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { recoveryCheckins, recoveryResets, recoveryTrackers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { streakDayCount, todayISO } from "@/lib/utils";
@@ -15,7 +16,8 @@ export async function createTracker(formData: FormData) {
   const targetDays = Number(formData.get("targetDays") ?? 1000) || 1000;
   const notes = String(formData.get("notes") ?? "").trim() || null;
 
-  await db.insert(recoveryTrackers).values({ userId: user.id, name, startDate, targetDays, notes });
+  if (!(await exists(recoveryTrackers, and(eq(recoveryTrackers.userId, user.id), eq(recoveryTrackers.active, true), sameText(recoveryTrackers.name, name)))))
+    await db.insert(recoveryTrackers).values({ userId: user.id, name, startDate, targetDays, notes });
   revalidatePath("/recovery");
 }
 
@@ -77,7 +79,9 @@ export async function logReset(formData: FormData) {
   const streakDaysAtReset = streakDayCount(tracker.startDate);
   const today = todayISO();
 
-  await db.insert(recoveryResets).values({ trackerId, resetDate: today, streakDaysAtReset, note });
+  // One reset per tracker per day.
+  if (!(await exists(recoveryResets, and(eq(recoveryResets.trackerId, trackerId), eq(recoveryResets.resetDate, today)))))
+    await db.insert(recoveryResets).values({ trackerId, resetDate: today, streakDaysAtReset, note });
   await db
     .update(recoveryTrackers)
     .set({ startDate: today, updatedAt: new Date() })

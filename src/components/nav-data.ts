@@ -1,4 +1,5 @@
 import {
+  CopyCheck,
   Timer,
   Medal,
   LayoutDashboard,
@@ -137,6 +138,7 @@ export const NAV_SECTIONS: NavSection[] = [
     links: [
       { href: "/chat", label: "Assistant", icon: Bot, blurb: "Ask about your data" },
       { href: "/reminders", label: "Reminders", icon: Bell, blurb: "Morning, deep work and evening nudges" },
+      { href: "/tidy", label: "Tidy up", icon: CopyCheck, blurb: "Find and merge anything stored twice" },
       { href: "/export", label: "Backup & export", icon: Archive, blurb: "Download everything" },
       { href: "/install", label: "Install app", icon: Download, blurb: "Phone and desktop" },
     ],

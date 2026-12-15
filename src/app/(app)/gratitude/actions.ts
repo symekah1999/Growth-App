@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { norm } from "@/lib/dedupe";
 import { gratitudeEntries, GRATITUDE_CATEGORIES } from "@/db/schema-gratitude";
 import { requireUser } from "@/lib/auth";
 import { parseItems } from "@/lib/gratitude";
@@ -22,7 +23,17 @@ export async function addGratitude(formData: FormData) {
   // Never allow dates in the future.
   const entryDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= today ? rawDate : today;
 
-  await db.insert(gratitudeEntries).values(items.map((text) => ({ userId: user.id, text, category, entryDate })));
+  // Skip anything already written for that day (and repeats within this save).
+  const already = new Set(
+    (await db.select({ text: gratitudeEntries.text }).from(gratitudeEntries).where(and(eq(gratitudeEntries.userId, user.id), eq(gratitudeEntries.entryDate, entryDate)))).map((g) => norm(g.text)),
+  );
+  const fresh = items.filter((t) => {
+    const k = norm(t);
+    if (already.has(k)) return false;
+    already.add(k);
+    return true;
+  });
+  if (fresh.length) await db.insert(gratitudeEntries).values(fresh.map((text) => ({ userId: user.id, text, category, entryDate })));
   revalidatePath("/gratitude");
   revalidatePath("/dashboard");
 }

@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { exists, justNow, norm, sameText } from "@/lib/dedupe";
 import {
   journalEntries,
   goals,
@@ -138,6 +139,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(journalEntries, and(eq(journalEntries.userId, userId), eq(journalEntries.entryDate, String(input.entryDate ?? todayISO())), sameText(journalEntries.body, String(input.body)))))
+      return { created: false, duplicate: true, note: "That entry is already in the journal for that day." };
     const [row] = await db
       .insert(journalEntries)
       .values({
@@ -197,6 +200,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(goals, and(eq(goals.userId, userId), eq(goals.status, "active"), sameText(goals.title, String(input.title)))))
+      return { created: false, duplicate: true, note: "An active goal with that title already exists." };
     const [row] = await db
       .insert(goals)
       .values({
@@ -273,6 +278,8 @@ define(
     const rows = await db.select().from(goals).where(eq(goals.userId, userId));
     const found = resolveOne(rows, "title", String(input.goalTitle));
     if ("error" in found) return found;
+    if (await exists(goalMilestones, and(eq(goalMilestones.goalId, found.row.id), sameText(goalMilestones.title, String(input.milestoneTitle)))))
+      return { created: false, duplicate: true, goal: found.row.title, note: "That milestone is already on this goal." };
     await db.insert(goalMilestones).values({ goalId: found.row.id, title: String(input.milestoneTitle) });
     return { created: true, goal: found.row.title, milestone: input.milestoneTitle };
   },
@@ -314,6 +321,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(habits, and(eq(habits.userId, userId), eq(habits.archived, false), sameText(habits.name, String(input.name)))))
+      return { created: false, duplicate: true, note: "A habit with that name already exists." };
     const [row] = await db
       .insert(habits)
       .values({
@@ -357,7 +366,7 @@ define(
       await db.delete(habitLogs).where(and(eq(habitLogs.habitId, found.row.id), eq(habitLogs.logDate, date)));
       return { habit: found.row.name, date, logged: false };
     }
-    await db.insert(habitLogs).values({ habitId: found.row.id, logDate: date });
+    await db.insert(habitLogs).values({ habitId: found.row.id, logDate: date }).onConflictDoNothing();
     return { habit: found.row.name, date, logged: true };
   },
 );
@@ -390,6 +399,8 @@ define(
     input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
   },
   async (userId, input) => {
+    if (await exists(mantras, and(eq(mantras.userId, userId), sameText(mantras.text, String(input.text)))))
+  return { created: false, duplicate: true, note: "Already saved — not added twice." };
     await db.insert(mantras).values({ userId, text: String(input.text) });
     return { created: true };
   },
@@ -406,6 +417,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(coreValues, and(eq(coreValues.userId, userId), sameText(coreValues.title, String(input.title)))))
+  return { created: false, duplicate: true, note: "Already saved — not added twice." };
     await db.insert(coreValues).values({ userId, title: String(input.title), description: input.description ? String(input.description) : null });
     return { created: true };
   },
@@ -499,6 +512,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(quotes, and(eq(quotes.userId, userId), sameText(quotes.text, String(input.text)))))
+  return { created: false, duplicate: true, note: "Already saved — not added twice." };
     await db.insert(quotes).values({
       userId,
       text: String(input.text),
@@ -611,6 +626,8 @@ define(
   async (userId, input) => {
     const cat = String(input.category ?? "life");
     const date = String(input.date ?? "");
+    if (await exists(lifeLessons, and(eq(lifeLessons.userId, userId), sameText(lifeLessons.lesson, String(input.lesson)))))
+      return { created: false, duplicate: true, note: "That lesson is already in the log." };
     const [row] = await db
       .insert(lifeLessons)
       .values({
@@ -673,8 +690,13 @@ define(
     const date = String(input.date ?? "");
     const entryDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayISO() ? date : todayISO();
     try {
+      const already = new Set(
+        (await db.select({ text: gratitudeEntries.text }).from(gratitudeEntries).where(and(eq(gratitudeEntries.userId, userId), eq(gratitudeEntries.entryDate, entryDate)))).map((g) => norm(g.text)),
+      );
+      const fresh = items.filter((t) => (already.has(norm(t)) ? false : (already.add(norm(t)), true)));
+      if (!fresh.length) return { saved: 0, note: "Already written for that day." };
       await db.insert(gratitudeEntries).values(
-        items.map((text) => ({
+        fresh.map((text) => ({
           userId,
           text,
           category: GRATITUDE_CATEGORIES.some((c) => c.key === cat) ? cat : "general",
@@ -757,6 +779,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(savingsPlans, and(eq(savingsPlans.userId, userId), eq(savingsPlans.archived, false), sameText(savingsPlans.name, String(input.name)))))
+      return { created: false, duplicate: true, note: "A savings plan with that name already exists." };
     const [row] = await db
       .insert(savingsPlans)
       .values({
@@ -790,6 +814,8 @@ define(
     const rows = await db.select().from(savingsPlans).where(and(eq(savingsPlans.userId, userId), eq(savingsPlans.archived, false)));
     const found = resolveOne(rows, "name", String(input.planName));
     if ("error" in found) return found;
+    if (await exists(savingsContributions, and(eq(savingsContributions.planId, found.row.id), eq(savingsContributions.amount, String(input.amount)), eq(savingsContributions.contributedOn, String(input.date ?? todayISO())), justNow(savingsContributions.createdAt))))
+      return { logged: false, duplicate: true, note: "That exact contribution was just saved." };
     await db.insert(savingsContributions).values({
       planId: found.row.id,
       amount: String(input.amount),
@@ -839,6 +865,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(debts, and(eq(debts.userId, userId), eq(debts.archived, false), sameText(debts.name, String(input.name)))))
+      return { created: false, duplicate: true, note: "A debt with that name already exists." };
     const [row] = await db
       .insert(debts)
       .values({
@@ -870,6 +898,8 @@ define(
     const found = resolveOne(rows, "name", String(input.debtName));
     if ("error" in found) return found;
     const amount = String(input.amount);
+    if (await exists(debtPayments, and(eq(debtPayments.debtId, found.row.id), eq(debtPayments.amount, amount), eq(debtPayments.paidOn, String(input.date ?? todayISO())), justNow(debtPayments.createdAt))))
+      return { logged: false, duplicate: true, note: "That exact payment was just saved." };
     await db.insert(debtPayments).values({ debtId: found.row.id, amount, paidOn: String(input.date ?? todayISO()), note: input.note ? String(input.note) : null });
     await db.update(debts).set({ balance: sql`greatest(0, ${debts.balance} - ${amount})`, updatedAt: new Date() }).where(eq(debts.id, found.row.id));
     return { logged: true, debt: found.row.name, amount: input.amount };
@@ -907,6 +937,8 @@ define(
     },
   },
   async (userId, input) => {
+    if (await exists(recoveryTrackers, and(eq(recoveryTrackers.userId, userId), eq(recoveryTrackers.active, true), sameText(recoveryTrackers.name, String(input.name)))))
+      return { created: false, duplicate: true, note: "A tracker with that name already exists." };
     const [row] = await db
       .insert(recoveryTrackers)
       .values({
@@ -973,6 +1005,8 @@ define(
     if ("error" in found) return found;
     const streakDaysAtReset = streakDayCount(found.row.startDate);
     const today = todayISO();
+    if (await exists(recoveryResets, and(eq(recoveryResets.trackerId, found.row.id), eq(recoveryResets.resetDate, today))))
+      return { reset: false, duplicate: true, tracker: found.row.name, note: "Already reset today." };
     await db.insert(recoveryResets).values({ trackerId: found.row.id, resetDate: today, streakDaysAtReset, note: input.note ? String(input.note) : null });
     await db.update(recoveryTrackers).set({ startDate: today, updatedAt: new Date() }).where(eq(recoveryTrackers.id, found.row.id));
     return { reset: true, tracker: found.row.name, previousStreak: streakDaysAtReset };

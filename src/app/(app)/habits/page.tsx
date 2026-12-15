@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { habitLogs, habits } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -104,6 +105,7 @@ export default async function HabitsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader image={photoUrl("habits")} title="Habits" subtitle="Small consistent actions, tracked daily." />
+      <DupNotice userId={user.id} sections={["habits"]} back="/habits" />
       <TabNav tabs={nav} active={view} />
 
       {view === "today" && (

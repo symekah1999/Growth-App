@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { debts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, desc, eq } from "drizzle-orm";
@@ -77,6 +78,7 @@ export default async function DebtsPage({
           </div>
         }
       />
+      <DupNotice userId={user.id} sections={["debts", "payments"]} back="/debts" />
 
       <Card className="mb-6">
         <form action={createDebt} className="space-y-3">

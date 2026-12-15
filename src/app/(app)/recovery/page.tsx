@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { recoveryCheckins, recoveryResets, recoveryTrackers } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { desc, eq } from "drizzle-orm";
@@ -56,6 +57,7 @@ export default async function RecoveryPage() {
         title="Recovery"
         subtitle="Every day counted, out of a 1,000-day horizon. A reset doesn't erase what came before it."
       />
+      <DupNotice userId={user.id} sections={["trackers"]} back="/recovery" />
 
       <Card className="mb-6">
         <form action={createTracker} className="space-y-3">

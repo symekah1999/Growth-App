@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { DupNotice } from "@/components/DupNotice";
 import { coreValues, mantras } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { asc, eq } from "drizzle-orm";
@@ -18,6 +19,7 @@ export default async function MantrasPage() {
     <div>
       <PageHeader
         image={photoUrl("mantras")} title="Mantras & Non-Negotiable Values" subtitle="The words you return to when it's hard to think straight." />
+      <DupNotice userId={user.id} sections={["mantras", "values"]} back="/mantras" />
 
       <a href="/affirmations" className="mb-4 block rounded-xl border border-amber-800/40 bg-amber-950/10 px-4 py-3 text-sm text-amber-100 active:opacity-80">
         Looking for longer words to speak over yourself? The <span className="font-semibold underline">Affirmations</span> library has 44 in-depth affirmations; tap &ldquo;Make mantra&rdquo; on any of them to add it here.

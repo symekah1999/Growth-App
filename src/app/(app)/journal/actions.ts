@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { journalEntries } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
@@ -23,14 +24,15 @@ export async function createEntry(formData: FormData) {
     ? tagsRaw.split(",").map((t) => t.trim()).filter(Boolean)
     : [];
 
-  await db.insert(journalEntries).values({
-    userId: user.id,
-    title,
-    body,
-    mood,
-    tags,
-    entryDate,
-  });
+  if (!(await exists(journalEntries, and(eq(journalEntries.userId, user.id), eq(journalEntries.entryDate, entryDate), sameText(journalEntries.body, body)))))
+    await db.insert(journalEntries).values({
+      userId: user.id,
+      title,
+      body,
+      mood,
+      tags,
+      entryDate,
+    });
 
   revalidatePath("/journal");
 }

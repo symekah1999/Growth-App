@@ -1,4 +1,5 @@
 import { SlideDeck } from "@/components/Present";
+import { DupNotice } from "@/components/DupNotice";
 import { formatDate } from "@/lib/utils";
 import { db } from "@/db";
 import { ActionButton } from "@/components/ActionButton";
@@ -140,6 +141,7 @@ export default async function LessonsPage({
               <p className="text-[11px] uppercase tracking-wide text-neutral-400">Streak</p>
               <p className="flex items-center justify-end gap-1 text-xl font-semibold text-white">
                 <Flame size={16} className="text-orange-400" />
+      <DupNotice userId={user.id} sections={["lessons"]} back="/lessons" />
                 {streak}
               </p>
             </div>

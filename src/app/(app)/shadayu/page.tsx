@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DupNotice } from "@/components/DupNotice";
 import { desc, eq } from "drizzle-orm";
 import { Check, ChevronLeft, ChevronRight, Flame, Lock, ShieldAlert } from "lucide-react";
 import { db } from "@/db";
@@ -77,6 +78,7 @@ export default async function ShadayuPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-4xl">
+      <DupNotice userId={user.id} sections={["shadayu"]} back="/shadayu" />
       {tab === "hub" || tab === "seal" ? (
       <header className="relative mb-4 overflow-hidden rounded-2xl border border-[#D4A548]/40 bg-[radial-gradient(ellipse_at_50%_0%,#2A1C14,#0E0F13_70%)] px-5 py-6 text-center sm:py-8">
           <Emblem className="mx-auto h-40 w-auto sm:h-52" />

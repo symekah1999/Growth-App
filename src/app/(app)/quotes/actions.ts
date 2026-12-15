@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { quotes } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { and, eq } from "drizzle-orm";
@@ -14,7 +15,8 @@ export async function addQuote(formData: FormData) {
   const author = String(formData.get("author") ?? "").trim() || null;
   const category = String(formData.get("category") ?? "").trim() || null;
 
-  await db.insert(quotes).values({ userId: user.id, text, author, category });
+  if (!(await exists(quotes, and(eq(quotes.userId, user.id), sameText(quotes.text, text)))))
+    await db.insert(quotes).values({ userId: user.id, text, author, category });
   revalidatePath("/quotes");
   revalidatePath("/dashboard");
 }

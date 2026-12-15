@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText, justNow } from "@/lib/dedupe";
 import { debtPayments, debts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
@@ -28,7 +29,8 @@ export async function createDebt(formData: FormData) {
   const minPayment = (num("minPayment") ?? 0).toFixed(2);
   const currency = String(formData.get("currency") ?? "").trim() || "KES";
 
-  await db.insert(debts).values({ userId: user.id, name, principal, balance, interestRateApr, minPayment, currency });
+  if (!(await exists(debts, and(eq(debts.userId, user.id), eq(debts.archived, false), sameText(debts.name, name)))))
+    await db.insert(debts).values({ userId: user.id, name, principal, balance, interestRateApr, minPayment, currency });
   revalidatePath("/debts");
 }
 
@@ -43,11 +45,15 @@ export async function recordPayment(formData: FormData) {
 
   if (Number(amount) <= 0) return;
 
-  await db.insert(debtPayments).values({ debtId, amount, paidOn, note });
-  await db
-    .update(debts)
-    .set({ balance: sql`greatest(0, ${debts.balance} - ${amount})`, updatedAt: new Date() })
-    .where(eq(debts.id, debtId));
+  // Same amount on the same debt and day saved again within two minutes = a double tap.
+  // (The balance only drops when the payment is really new.)
+  if (!(await exists(debtPayments, and(eq(debtPayments.debtId, debtId), eq(debtPayments.amount, amount), eq(debtPayments.paidOn, paidOn), justNow(debtPayments.createdAt))))) {
+    await db.insert(debtPayments).values({ debtId, amount, paidOn, note });
+    await db
+      .update(debts)
+      .set({ balance: sql`greatest(0, ${debts.balance} - ${amount})`, updatedAt: new Date() })
+      .where(eq(debts.id, debtId));
+  }
 
   revalidatePath("/debts");
 }

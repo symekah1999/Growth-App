@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
 import { lifeLessons, LESSON_CATEGORIES } from "@/db/schema-lessons";
 import { RESILIENCE_STORIES } from "@/db/seed-data/resilience";
 import { requireUser } from "@/lib/auth";
@@ -21,7 +22,8 @@ export async function addLesson(formData: FormData) {
   const rawDate = String(formData.get("learnedOn") ?? "").trim();
   const learnedOn = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayISO();
 
-  await db.insert(lifeLessons).values({ userId: user.id, lesson, context, source, category, learnedOn });
+  if (!(await exists(lifeLessons, and(eq(lifeLessons.userId, user.id), sameText(lifeLessons.lesson, lesson)))))
+    await db.insert(lifeLessons).values({ userId: user.id, lesson, context, source, category, learnedOn });
   revalidatePath("/lessons");
   revalidatePath("/dashboard");
 }
@@ -39,6 +41,10 @@ export async function saveStoryLesson(formData: FormData) {
   const user = await requireUser();
   const story = RESILIENCE_STORIES.find((s) => s.id === String(formData.get("storyId") ?? ""));
   if (!story) return;
+  if (await exists(lifeLessons, and(eq(lifeLessons.userId, user.id), sameText(lifeLessons.lesson, story.lesson)))) {
+    revalidatePath("/lessons");
+    return;
+  }
   await db.insert(lifeLessons).values({
     userId: user.id,
     lesson: story.lesson,

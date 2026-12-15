@@ -1,4 +1,5 @@
 import { desc, eq } from "drizzle-orm";
+import { DupNotice } from "@/components/DupNotice";
 import { BookmarkCheck, BookmarkPlus, Mic, Sun, Trash2 } from "lucide-react";
 import { db } from "@/db";
 import { myAffirmations } from "@/db/schema-life";
@@ -46,6 +47,7 @@ export default async function AffirmationsPage() {
   return (
     <div>
       <PageHeader image={photoUrl("mantras")} eyebrow="Affirmations" title="Words to live from" subtitle="Speak truth over yourself every day. Say them slowly, out loud, and mean them." />
+      <DupNotice userId={user.id} sections={["affirmations"]} back="/affirmations" />
 
       {missing && (
         <Card className="mb-4 border-amber-700/50">

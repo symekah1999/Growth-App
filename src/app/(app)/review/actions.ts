@@ -1,6 +1,8 @@
 "use server";
 
 import { db } from "@/db";
+import { exists, sameText } from "@/lib/dedupe";
+import { and, eq } from "drizzle-orm";
 import { journalEntries } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { todayISO } from "@/lib/utils";
@@ -18,6 +20,8 @@ export async function saveReview(formData: FormData) {
   if (!wins && !blockers && !focus) return;
   const today = todayISO();
   const body = [`Wins:\n${wins || "—"}`, `What got in the way:\n${blockers || "—"}`, `Focus for next week:\n${focus || "—"}`].join("\n\n");
+  // One weekly review per day: saving again updates nothing twice.
+  if (!(await exists(journalEntries, and(eq(journalEntries.userId, user.id), eq(journalEntries.entryDate, today), sameText(journalEntries.body, body)))))
   await db.insert(journalEntries).values({
     userId: user.id,
     title: `Weekly review · week ending ${today}`,
