@@ -168,6 +168,11 @@ export default async function GoalsPage({
                 )}
 
                 <p className="mt-2 text-xs text-neutral-400">{pacing.message}</p>
+                {(pacing.status === "overdue" || pacing.status === "at-risk" || pacing.status === "no-deadline") && g.status === "active" && (
+                  <Link href={`/goals/${g.id}#timeline`} className="mt-2 inline-flex items-center rounded-lg border border-neutral-700 px-2.5 py-1 text-xs text-neutral-200 hover:bg-neutral-800">
+                    {pacing.status === "no-deadline" ? "Set a deadline" : "Reschedule or reset →"}
+                  </Link>
+                )}
 
                 <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
                   <div className="flex flex-wrap items-center gap-2">
