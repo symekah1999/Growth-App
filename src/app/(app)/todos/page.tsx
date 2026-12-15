@@ -11,7 +11,9 @@ import { PageHeader, EmptyState } from "@/components/ui";
 import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
 import { DueChip, ListGroup, ListProgress, RowList } from "@/components/Lists";
 import { Folder, groupBy, monthLabel } from "@/components/Folders";
-import { createTodo, toggleTodo, deleteTodo } from "./actions";
+import { createTodo, toggleTodo, deleteTodo, mergeTodoDuplicates } from "./actions";
+import { duplicateGroups } from "@/lib/todos";
+import { PendingButton } from "@/components/PendingButton";
 import { OverdueRescue } from "@/components/OverdueRescue";
 import { addDaysISO } from "@/lib/utils";
 import { todayISO } from "@/lib/utils";
@@ -125,6 +127,21 @@ export default async function TodosPage({ searchParams }: { searchParams: Promis
         {pending.length === 0 && doneHere.length === 0 && <EmptyState title="Nothing here yet" subtitle="Add your first task above." />}
         {pending.length === 0 && doneHere.length > 0 && <p className="rounded-2xl border border-emerald-800/40 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-200">All clear. Everything here is done.</p>}
 
+        {(() => {
+          const groups = duplicateGroups(scoped, new Set(blocks.keys()));
+          const n = groups.reduce((a, g) => a + g.copies.length, 0);
+          if (!n) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-800/50 bg-amber-950/20 px-4 py-3">
+              <p className="min-w-0 flex-1 text-sm text-amber-100">
+                {n} {n === 1 ? "task is" : "tasks are"} listed more than once ({groups.slice(0, 2).map((g) => `“${g.keep.title.slice(0, 40)}”`).join(", ")}{groups.length > 2 ? "…" : ""}). Keep one of each?
+              </p>
+              <form action={mergeTodoDuplicates}>
+                <PendingButton pending="Merging…" className="inline-flex h-10 items-center rounded-lg bg-amber-500 px-3 text-sm font-semibold text-neutral-950 hover:bg-amber-400 disabled:opacity-60">Merge duplicates</PendingButton>
+              </form>
+            </div>
+          );
+        })()}
         {view.scope === "daily" && <OverdueRescue userId={user.id} calendar={can} back="/todos" limit={10} error={sp.rescueError} />}
         {overdue.length > 0 && <ListGroup title="Overdue" count={overdue.length} tone="alert"><RowList>{overdue.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}
         {dueToday.length > 0 && <ListGroup title="Today" count={dueToday.length} tone="accent"><RowList>{dueToday.map((t) => <Row key={t.id} t={t} today={today} b={blocks.get(t.id)} can={can} />)}</RowList></ListGroup>}

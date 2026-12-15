@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { addTodoOnce } from "@/lib/todos";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { habitLogs, habits, todos } from "@/db/schema";
@@ -55,7 +56,7 @@ export async function addTodoToday(fd: FormData) {
   const user = await requireUser();
   const title = str(fd, "title", 200);
   if (!title) return;
-  await db.insert(todos).values({ userId: user.id, title, scope: "daily", dueDate: todayISO() });
+  await addTodoOnce(user.id, title, "daily", todayISO());
   refresh();
 }
 

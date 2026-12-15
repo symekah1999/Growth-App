@@ -73,13 +73,25 @@ export function planDay(events: CalEvent[], day: string, s: AgentSettings, input
     if (deep) proposals.push({ key: "deep", kind: "deep", title, ...deep });
     else unplaced.push(title);
   }
-  const todos = [...input.todos].filter((t) => !planned.has(t.id)).sort((a, b) => Number(b.overdue) - Number(a.overdue));
+  // One block per task: skip to-dos already on the calendar (by link or by the same title that
+  // day) and plan a title only once even if the same to-do was added on several days.
+  const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+  const titlesToday = new Set(events.filter((e) => e.day === day).map((e) => norm(e.title)));
+  const seen = new Set<string>();
+  const todos = [...input.todos]
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue))
+    .filter((t) => {
+      const k = norm(t.title);
+      if (planned.has(t.id) || titlesToday.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
   for (const t of todos) {
     const sl = take(slots, s.todoMinutes, s.buffer);
     if (sl) proposals.push({ key: `todo-${t.id}`, kind: "todo", title: t.title, todoId: t.id, ...sl });
     else unplaced.push(t.title);
   }
-  const habitNames = new Set(events.map((e) => e.title.toLowerCase()));
+  const habitNames = new Set(events.map((e) => norm(e.title)));
   const tr = input.training;
   const trainingOnCal = events.some((e) => e.day === day && (e.mine === "training" || TRAINING_RE.test(e.title)));
   const planTraining = !!tr && !tr.trainedToday && tr.sessions < tr.target && !trainingOnCal;
@@ -91,7 +103,8 @@ export function planDay(events: CalEvent[], day: string, s: AgentSettings, input
   }
   for (const h of input.habits) {
     if ((planTraining || trainingOnCal || tr?.trainedToday) && TRAINING_RE.test(h.name)) continue;
-    if (habitNames.has(h.name.toLowerCase())) continue;
+    if (habitNames.has(norm(h.name)) || seen.has(norm(h.name))) continue;
+    seen.add(norm(h.name));
     const sl = take(slots, s.habitMinutes, s.buffer, { after: evening }) ?? take(slots, s.habitMinutes, s.buffer);
     if (sl) proposals.push({ key: `habit-${h.id}`, kind: "habit", title: h.name, ...sl });
     else unplaced.push(h.name);

@@ -445,16 +445,9 @@ define(
   },
   async (userId, input) => {
     const scope = String(input.scope ?? "daily");
-    const [row] = await db
-      .insert(todos)
-      .values({
-        userId,
-        title: String(input.title),
-        scope,
-        dueDate: input.dueDate ? String(input.dueDate) : scope === "daily" ? todayISO() : null,
-      })
-      .returning();
-    return { created: true, id: row.id };
+    const { addTodoOnce } = await import("@/lib/todos");
+    const row = await addTodoOnce(userId, String(input.title), scope, input.dueDate ? String(input.dueDate) : scope === "daily" ? todayISO() : null);
+    return row.created ? { created: true, id: row.id } : { created: false, id: row.id, note: "Already on the list — not added twice." };
   },
 );
 

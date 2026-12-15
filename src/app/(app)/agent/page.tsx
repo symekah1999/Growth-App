@@ -11,7 +11,8 @@ import { PILLARS } from "@/db/seed-data/shadayu";
 import { activityFor, agentState, planInput } from "@/lib/agent";
 import { hhmm, listCalendars, settingsOf, type CalEvent } from "@/lib/google";
 import { freeSlots, minutesFree, planDay } from "@/lib/planner";
-import { addQuickEvent, applyPlan, disconnectGoogle, logActivity, removeAgentEvent, saveAgentSettings } from "./actions";
+import { addQuickEvent, applyPlan, disconnectGoogle, logActivity, removeAgentEvent, removeDuplicates, saveAgentSettings } from "./actions";
+import { PendingButton } from "@/components/PendingButton";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ function guessPillar(title: string) {
 
 const range = (e: { start: number; end: number; allDay?: boolean }) => (e.allDay ? "All day" : `${hhmm(e.start)}–${hhmm(e.end)}`);
 
-export default async function AgentPage({ searchParams }: { searchParams: Promise<{ v?: string; day?: string; added?: string; err?: string; connected?: string; disconnected?: string; saved?: string }> }) {
+export default async function AgentPage({ searchParams }: { searchParams: Promise<{ v?: string; day?: string; added?: string; err?: string; connected?: string; disconnected?: string; saved?: string; cleaned?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const today = nairobiToday();
@@ -195,7 +196,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
         {proposals.length > 0 && (
           <form id="plan-form" action={applyPlan} className="sticky-save">
             <input type="hidden" name="day" value={day} />
-            <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-500"><Sparkles size={16} /> Put the ticked blocks on my calendar</button>
+            <PendingButton pending="Adding to your calendar…" className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70"><Sparkles size={16} /> Put the ticked blocks on my calendar</PendingButton>
           </form>
         )}
         {unplaced.length > 0 && <p className="text-xs text-amber-200/80">Didn&apos;t fit {day === today ? "today" : "tomorrow"}: {unplaced.join(", ")}. Free up time, shorten blocks in Settings, or plan them tomorrow.</p>}
@@ -207,7 +208,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
             <Input name="title" required maxLength={200} placeholder="e.g. Call Mum" className="col-span-3 sm:col-span-1" />
             <Input name="time" type="time" required defaultValue="18:00" className="w-28" aria-label="Start time" />
             <Select name="minutes" defaultValue="30" className="w-24" aria-label="Length">{[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} min</option>)}</Select>
-            <button type="submit" className="col-span-3 h-10 rounded-lg border border-neutral-700 text-sm text-neutral-200 hover:bg-neutral-800 sm:col-span-3">Add to {day === today ? "today" : "tomorrow"}</button>
+            <div className="col-span-3"><PendingButton pending="Adding…" className="h-10 w-full rounded-lg border border-neutral-700 text-sm text-neutral-200 hover:bg-neutral-800 disabled:opacity-60">Add to {day === today ? "today" : "tomorrow"}</PendingButton></div>
           </form>
         </ListGroup>
 
@@ -352,10 +353,31 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  // Extra copies of the same block that Growth OS made (shown once everywhere; this clears them for good).
+  const extra = st.events.reduce((n, e) => n + (e.dupes ?? []).filter((d) => d.mine).length, 0);
+
   return (
     <div className="mx-auto max-w-3xl">
       {header}
       <TabNav tabs={nav} active={view} />
+      {sp.cleaned && (
+        <p className="mb-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300" role="status">
+          {sp.cleaned === "0" ? "No duplicate copies left on your calendar." : `Removed ${sp.cleaned} duplicate ${sp.cleaned === "1" ? "copy" : "copies"} from your calendar.`}
+        </p>
+      )}
+      {extra > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-800/50 bg-amber-950/20 px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm text-amber-100">
+            Your calendar has <b>{extra}</b> extra {extra === 1 ? "copy" : "copies"} of the same Growth OS blocks. They&apos;re shown once here; remove them from Google Calendar too.
+          </p>
+          <form action={removeDuplicates}>
+            <input type="hidden" name="v" value={view} />
+            <PendingButton pending="Removing…" className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-amber-500 px-3 text-sm font-semibold text-neutral-950 hover:bg-amber-400 disabled:opacity-60">
+              Remove {extra} duplicate{extra === 1 ? "" : "s"}
+            </PendingButton>
+          </form>
+        </div>
+      )}
       {body}
       <TabFooter tabs={nav} active={view} />
     </div>

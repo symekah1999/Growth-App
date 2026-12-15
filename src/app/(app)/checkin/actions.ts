@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/db";
+import { addTodoOnce } from "@/lib/todos";
 import { habitLogs, habits, journalEntries, todos } from "@/db/schema";
 import { lifeLessons } from "@/db/schema-lessons";
 import { gratitudeEntries } from "@/db/schema-gratitude";
@@ -43,7 +44,7 @@ export async function checkinAddTodo(formData: FormData) {
   const user = await requireUser();
   const title = String(formData.get("title") ?? "").trim().slice(0, 200);
   if (!title) return;
-  await db.insert(todos).values({ userId: user.id, title, scope: "daily", dueDate: todayISO() });
+  await addTodoOnce(user.id, title, "daily", todayISO());
   refresh();
 }
 

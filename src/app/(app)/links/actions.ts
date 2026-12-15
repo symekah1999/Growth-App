@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/db";
-import { goalMilestones, goals, mantras, todos } from "@/db/schema";
+import { addTodoOnce } from "@/lib/todos";
+import { goalMilestones, goals, mantras } from "@/db/schema";
 import { LIFE_SYSTEMS } from "@/db/seed-data/life-systems";
 import { requireUser } from "@/lib/auth";
 import { addDaysISO, todayISO } from "@/lib/utils";
@@ -16,13 +17,8 @@ export async function addTodoFromText(formData: FormData): Promise<Result> {
   const title = String(formData.get("text") ?? "").trim().slice(0, 200);
   if (!title) return { ok: false, message: "Nothing to add" };
   const today = todayISO();
-  const existing = await db
-    .select({ id: todos.id })
-    .from(todos)
-    .where(and(eq(todos.userId, user.id), eq(todos.scope, "daily"), eq(todos.dueDate, today), eq(todos.title, title)))
-    .limit(1);
-  if (existing.length) return { ok: true, message: "Already on today's list" };
-  await db.insert(todos).values({ userId: user.id, title, scope: "daily", dueDate: today });
+  const { created } = await addTodoOnce(user.id, title, "daily", today);
+  if (!created) return { ok: true, message: "Already on today's list" };
   revalidatePath("/todos");
   revalidatePath("/dashboard");
   revalidatePath("/checkin");

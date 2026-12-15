@@ -104,8 +104,14 @@ async function api<T>(a: Account, path: string, init: RequestInit = {}): Promise
   });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: { message?: string } }).error?.message || `Google Calendar error ${res.status}`);
+  if (!res.ok) throw new CalError((json as { error?: { message?: string } }).error?.message || `Google Calendar error ${res.status}`, res.status);
   return json as T;
+}
+
+export class CalError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
 }
 
 // ---- events ---------------------------------------------------------------------------
@@ -120,6 +126,8 @@ export type CalEvent = {
   link?: string;
   mine?: string; // "deep" | "todo" | "habit" | "training" when Growth OS made it
   todoId?: string;
+  /** Other copies of this exact event (same title, start and end) — collapsed into this one. */
+  dupes?: { id: string; mine: boolean }[];
 };
 
 type GEvent = {
@@ -147,14 +155,52 @@ function normalize(e: GEvent): CalEvent | null {
   return { id: e.id, title: e.summary || "(no title)", start, end, allDay, day: nairobiDay(start), location: e.location, link: e.htmlLink, mine: p.growthos || undefined, todoId: p.todoId || undefined };
 }
 
+const sameKey = (e: { title: string; start: number; end: number }) => `${e.title.trim().toLowerCase().replace(/\s+/g, " ")}|${e.start}|${e.end}`;
+
+/**
+ * Exact copies (same title, start and end) are shown once. The first copy is kept — preferring
+ * one Growth OS made that is linked to a to-do — and the rest are listed in `dupes`, so every
+ * screen, the planner and the assistant see one event, and "Remove duplicates" can clear the rest.
+ */
+export function collapseDuplicates(events: CalEvent[]): CalEvent[] {
+  const groups = new Map<string, CalEvent[]>();
+  for (const e of events) {
+    const k = sameKey(e);
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+  const out: CalEvent[] = [];
+  for (const g of groups.values()) {
+    const keep = g.find((e) => e.todoId) ?? g.find((e) => e.mine) ?? g[0];
+    const rest = g.filter((e) => e !== keep);
+    out.push(rest.length ? { ...keep, dupes: rest.map((e) => ({ id: e.id, mine: !!e.mine })) } : keep);
+  }
+  return out.sort((x, y) => x.start - y.start);
+}
+
 export async function listEvents(a: Account, fromMs: number, toMs: number): Promise<CalEvent[]> {
   const q = new URLSearchParams({ timeMin: iso(fromMs), timeMax: iso(toMs), singleEvents: "true", orderBy: "startTime", maxResults: "250", timeZone: TZ });
   const r = await api<{ items?: GEvent[] }>(a, `/calendars/${encodeURIComponent(a.calendarId)}/events?${q}`);
-  return (r.items ?? []).map(normalize).filter((x): x is CalEvent => !!x);
+  return collapseDuplicates((r.items ?? []).map(normalize).filter((x): x is CalEvent => !!x));
+}
+
+/**
+ * A fixed event id for "this block, at this time" (Google allows client ids: 5–1024 chars of
+ * 0-9 and a-v). Creating the same block twice — a double tap, a retry, a re-submitted plan —
+ * hits the same id, so Google refuses the second copy instead of storing it.
+ */
+export function eventIdFor(a: Account, ev: { title: string; start: number; end: number; kind?: string; todoId?: string }) {
+  const h = createHash("sha256").update(`${a.calendarId}|${ev.kind ?? "event"}|${sameKey(ev)}|${ev.todoId ?? ""}`).digest();
+  const alphabet = "0123456789abcdefghijklmnopqrstuv";
+  let out = "gos";
+  for (let i = 0; i < 26; i++) out += alphabet[h[i] & 31];
+  return out;
 }
 
 export async function createEvent(a: Account, ev: { title: string; start: number; end: number; description?: string; kind?: string; todoId?: string }) {
+  const id = eventIdFor(a, ev);
+  const path = `/calendars/${encodeURIComponent(a.calendarId)}/events`;
   const body = {
+    id,
     summary: ev.title,
     description: ev.description ?? "Planned with Growth OS",
     start: { dateTime: iso(ev.start), timeZone: TZ },
@@ -163,8 +209,25 @@ export async function createEvent(a: Account, ev: { title: string; start: number
     reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 5 }] },
     extendedProperties: { private: { growthos: ev.kind ?? "event", ...(ev.todoId ? { todoId: ev.todoId } : {}) } },
   };
-  const r = await api<GEvent>(a, `/calendars/${encodeURIComponent(a.calendarId)}/events`, { method: "POST", body: JSON.stringify(body) });
-  return normalize(r)!;
+  try {
+    const r = await api<GEvent>(a, path, { method: "POST", body: JSON.stringify(body) });
+    return normalize(r)!;
+  } catch (e) {
+    if (!(e instanceof CalError) || e.status !== 409) throw e;
+    // Already exists: return it. If it was deleted earlier, bring it back instead of failing.
+    const cur = await api<GEvent>(a, `${path}/${id}`);
+    if (cur.status !== "cancelled") return normalize(cur)!;
+    const { id: _id, ...rest } = body;
+    void _id;
+    try {
+      const r = await api<GEvent>(a, `${path}/${id}`, { method: "PUT", body: JSON.stringify({ ...rest, status: "confirmed" }) });
+      return normalize(r)!;
+    } catch {
+      // Google wouldn't restore it: create a fresh one (one copy, since we only get here once).
+      const r = await api<GEvent>(a, path, { method: "POST", body: JSON.stringify(rest) });
+      return normalize(r)!;
+    }
+  }
 }
 
 export async function moveEvent(a: Account, id: string, start: number, end: number) {

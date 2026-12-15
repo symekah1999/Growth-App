@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { googleAccounts, todoBlocks } from "@/db/schema-agent";
+import { activityLogs, googleAccounts, todoBlocks } from "@/db/schema-agent";
 import { requireUser } from "@/lib/auth";
 import { nairobiToday } from "@/lib/challenge";
 import { addDaysISO } from "@/lib/utils";
@@ -142,4 +142,30 @@ export async function addQuickEvent(fd: FormData) {
   const start = at(day, time);
   await createEvent(a, { title, start, end: start + minutes * 60_000, kind: "event" });
   go(`v=plan&day=${day}&added=1`);
+}
+
+/**
+ * Clear extra copies of the same block (same title, start and end) that Growth OS put on the
+ * calendar — today and the next two weeks. Only events Growth OS made are removed; the copy
+ * linked to a to-do is kept, and anything pointing at a removed copy is moved to the kept one.
+ */
+export async function removeDuplicates(fd: FormData) {
+  const user = await requireUser();
+  const a = await account(user.id);
+  const from = addDaysISO(nairobiToday(), -1);
+  const events = await listEvents(a, at(from, "00:00"), at(addDaysISO(from, 16), "00:00"));
+  let n = 0;
+  for (const e of events) {
+    for (const d of e.dupes ?? []) {
+      if (!d.mine) continue;
+      try {
+        await deleteEvent(a, d.id);
+        n++;
+      } catch { /* already gone */ }
+      await db.update(todoBlocks).set({ eventId: e.id }).where(and(eq(todoBlocks.userId, user.id), eq(todoBlocks.eventId, d.id)));
+      await db.update(activityLogs).set({ eventId: e.id }).where(and(eq(activityLogs.userId, user.id), eq(activityLogs.eventId, d.id))).catch(() => undefined);
+    }
+  }
+  const back = str(fd, "v", 20);
+  go(`v=${["plan", "track", "week", "settings"].includes(back) ? back : "plan"}&cleaned=${n}`);
 }

@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/db";
-import { journalEntries, todos } from "@/db/schema";
+import { addTodoOnce } from "@/lib/todos";
+import { journalEntries } from "@/db/schema";
 import { gratitudeEntries } from "@/db/schema-gratitude";
 import { requireUser } from "@/lib/auth";
 import { parseItems } from "@/lib/gratitude";
@@ -29,7 +30,7 @@ export async function captureItem(item: CaptureItem): Promise<{ ok: boolean; mes
       if (!items.length) return { ok: false, message: "Nothing to save." };
       await db.insert(gratitudeEntries).values(items.map((t) => ({ userId: user.id, text: t, category: "general", entryDate: date })));
     } else if (item.kind === "todo") {
-      await db.insert(todos).values({ userId: user.id, title: text.slice(0, 200), scope: "daily", dueDate: date });
+      await addTodoOnce(user.id, text.slice(0, 200), "daily", date);
     } else {
       return { ok: false, message: "Unknown type." };
     }
