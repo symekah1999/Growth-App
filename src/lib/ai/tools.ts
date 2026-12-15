@@ -459,7 +459,7 @@ define(
   async (userId, input) => {
     const scope = String(input.scope ?? "daily");
     const { addTodoOnce } = await import("@/lib/todos");
-    const row = await addTodoOnce(userId, String(input.title), scope, input.dueDate ? String(input.dueDate) : scope === "daily" ? todayISO() : null);
+    const row = await addTodoOnce(userId, String(input.title), scope, input.dueDate ? String(input.dueDate) : scope === "daily" ? (await import("@/lib/challenge")).nairobiToday() : null);
     return row.created ? { created: true, id: row.id } : { created: false, id: row.id, note: "Already on the list — not added twice." };
   },
 );
@@ -467,7 +467,7 @@ define(
 define(
   {
     name: "complete_todo",
-    description: "Mark a to-do as done (or not done again), matched by title.",
+    description: "Tick off a to-do (cross it out) as done, or put it back as not done, matched by title. A to-do that is on the calendar also gets its block marked done.",
     input_schema: {
       type: "object",
       properties: { title: { type: "string" }, done: { type: "boolean", description: "defaults to true" } },
@@ -475,19 +475,21 @@ define(
     },
   },
   async (userId, input) => {
-    const rows = await db.select().from(todos).where(and(eq(todos.userId, userId), eq(todos.done, false)));
+    const done = input.done === undefined ? true : Boolean(input.done);
+    // Ticking looks at open to-dos; un-ticking looks at finished ones.
+    const rows = await db.select().from(todos).where(and(eq(todos.userId, userId), eq(todos.done, !done)));
     const found = resolveOne(rows, "title", String(input.title));
     if ("error" in found) return found;
-    const done = input.done === undefined ? true : Boolean(input.done);
-    await db.update(todos).set({ done, doneAt: done ? new Date() : null, updatedAt: new Date() }).where(eq(todos.id, found.row.id));
-    return { updated: true, title: found.row.title, done };
+    const { setTodoDone } = await import("@/lib/agent-todos");
+    await setTodoDone(userId, found.row.id, done);
+    return { updated: true, title: found.row.title, done, note: done ? "Crossed out. If it was on the calendar, that block is marked done too." : "Back on the list." };
   },
 );
 
 define(
   {
     name: "list_todos",
-    description: "List to-dos, optionally filtered by scope.",
+    description: "List to-dos (open and done), optionally filtered by scope. Newest first.",
     input_schema: { type: "object", properties: { scope: { type: "string", enum: ["daily", "monthly", "yearly"] } } },
   },
   async (userId, input) => {

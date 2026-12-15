@@ -10,6 +10,9 @@ import { nairobiToday } from "@/lib/challenge";
 import { addDaysISO } from "@/lib/utils";
 import { at, createEvent, deleteEvent, getAccount, listEvents, nairobiDay, revoke } from "@/lib/google";
 import { logActivityFor, scheduleTodoBlock } from "@/lib/agent";
+import { setTodoDone } from "@/lib/agent-todos";
+import { addTodoOnce } from "@/lib/todos";
+import { todos } from "@/db/schema";
 
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -169,4 +172,75 @@ export async function removeDuplicates(fd: FormData) {
   }
   const back = str(fd, "v", 20);
   go(`v=${["plan", "track", "week", "settings"].includes(back) ? back : "plan"}&cleaned=${n}`);
+}
+
+// ---- To-dos tab ---------------------------------------------------------------------------
+
+/** Add a to-do for a day, and (if asked) put it on the calendar at a time or in the first free slot. */
+export async function addAgentTodo(fd: FormData) {
+  const user = await requireUser();
+  const title = str(fd, "title", 300);
+  if (!title) return go("v=todos");
+  const today = nairobiToday();
+  const pick = str(fd, "day", 12);
+  const day = pick === "tomorrow" ? addDaysISO(today, 1) : ISO.test(pick) ? pick : today;
+  const row = await addTodoOnce(user.id, title, "daily", day);
+  const when = str(fd, "when", 8);
+  const minutes = Math.min(240, Math.max(10, Math.round(Number(fd.get("minutes")) || 30)));
+  let err = "";
+  if (when === "auto" || when === "time") {
+    try {
+      const time = str(fd, "time", 5);
+      if (when === "time" && !HM.test(time)) err = "time";
+      else await scheduleTodoBlock(user.id, row.id, { day, minutes, start: when === "time" ? at(day, time) : undefined });
+    } catch (e) {
+      console.error(e);
+      err = "cal";
+    }
+  }
+  go(`v=todos&${row.created ? "added=1" : "added=dup"}${err ? `&err=${err}` : ""}`);
+}
+
+/** Tick or untick a to-do. The form says which state it wants, so a double tap can't flip it back. */
+export async function toggleAgentTodo(fd: FormData) {
+  const user = await requireUser();
+  await setTodoDone(user.id, str(fd, "id", 64), str(fd, "done", 5) === "true");
+  revalidatePath("/agent");
+  revalidatePath("/today");
+  revalidatePath("/todos");
+  revalidatePath("/dashboard");
+}
+
+/** Move a to-do to another day. A calendar block for the old day is taken off the calendar. */
+export async function moveAgentTodo(fd: FormData) {
+  const user = await requireUser();
+  const id = str(fd, "id", 64);
+  const day = ISO.test(str(fd, "day")) ? str(fd, "day") : addDaysISO(nairobiToday(), 1);
+  const [b] = await db.select().from(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  if (b) {
+    const a = await getAccount(user.id);
+    if (a && a !== "missing") await deleteEvent(a, b.eventId).catch(() => undefined);
+    await db.delete(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  }
+  await db.update(todos).set({ dueDate: day, updatedAt: new Date() }).where(and(eq(todos.id, id), eq(todos.userId, user.id)));
+  revalidatePath("/agent");
+  revalidatePath("/today");
+  revalidatePath("/todos");
+}
+
+/** Delete a to-do and take its calendar block with it. */
+export async function deleteAgentTodo(fd: FormData) {
+  const user = await requireUser();
+  const id = str(fd, "id", 64);
+  const [b] = await db.select().from(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  if (b) {
+    const a = await getAccount(user.id);
+    if (a && a !== "missing") await deleteEvent(a, b.eventId).catch(() => undefined);
+    await db.delete(todoBlocks).where(and(eq(todoBlocks.todoId, id), eq(todoBlocks.userId, user.id)));
+  }
+  await db.delete(todos).where(and(eq(todos.id, id), eq(todos.userId, user.id)));
+  revalidatePath("/agent");
+  revalidatePath("/today");
+  revalidatePath("/todos");
+  revalidatePath("/dashboard");
 }

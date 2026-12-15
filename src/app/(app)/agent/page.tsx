@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { CalendarClock, ExternalLink, MessageCircle, Sparkles, X } from "lucide-react";
+import { ArrowRight, CalendarClock, CalendarPlus, CalendarX, Check, ExternalLink, MessageCircle, Sparkles, X } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { nairobiToday, weekStartOf } from "@/lib/challenge";
 import { addDaysISO, formatDate } from "@/lib/utils";
 import { PageHeader, Card, Input, Select } from "@/components/ui";
 import { TabFooter, TabNav, type TabItem } from "@/components/TabNav";
-import { ListGroup, RowList } from "@/components/Lists";
+import { DueChip, ListGroup, ListProgress, RowList } from "@/components/Lists";
 import { PILLARS } from "@/db/seed-data/shadayu";
 import { activityFor, agentState, planInput } from "@/lib/agent";
+import { agentTodos, type AgentTodo, type TodoBlockInfo } from "@/lib/agent-todos";
 import { hhmm, listCalendars, settingsOf, type CalEvent } from "@/lib/google";
 import { freeSlots, minutesFree, planDay } from "@/lib/planner";
-import { addQuickEvent, applyPlan, disconnectGoogle, logActivity, removeAgentEvent, removeDuplicates, saveAgentSettings } from "./actions";
+import { addAgentTodo, addQuickEvent, applyPlan, deleteAgentTodo, disconnectGoogle, logActivity, moveAgentTodo, removeAgentEvent, removeDuplicates, saveAgentSettings, scheduleTodo, toggleAgentTodo, unscheduleTodo } from "./actions";
 import { PendingButton } from "@/components/PendingButton";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +52,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
   const tomorrow = addDaysISO(today, 1);
   const VIEWS: Omit<TabItem, "href">[] = [
     { key: "plan", label: "Plan", icon: "today", hint: "Your day on the calendar, with free time filled by your decisive task, to-dos and habits." },
+    { key: "todos", label: "To-dos", icon: "rules", hint: "Add, schedule and tick off your to-dos. A ticked to-do is crossed out and its calendar block is marked done." },
     { key: "track", label: "Track", icon: "done", hint: "Did it happen? Mark each event done, partly or skipped, and see where your time went." },
     { key: "week", label: "Week", icon: "month", hint: "The next seven days and how much free time each has." },
     { key: "settings", label: "Settings", icon: "manage", hint: "Google Calendar link, working hours and block lengths." },
@@ -216,6 +218,83 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
           <MessageCircle size={18} className="text-indigo-300" />
           <span className="flex-1">Ask the assistant: &ldquo;what&apos;s my afternoon?&rdquo;, &ldquo;move gym to 6pm&rdquo;, &ldquo;schedule the VAT memo tomorrow at 10&rdquo;</span>
         </Link>
+      </div>
+    );
+  }
+
+  if (view === "todos") {
+    const T = await agentTodos(user.id, today);
+    const hm = (b: TodoBlockInfo) => `${b.day === today ? "" : b.day === tomorrow ? "Tomorrow " : `${formatDate(b.day, { day: "numeric", month: "short" })} `}${hhmm(b.start)}–${hhmm(b.end)}`;
+    const weekStart = weekStartOf(today);
+    const doneWeek = T.recent.filter((t) => T.doneDay(t) >= weekStart).length;
+    const row = (t: AgentTodo, isDone = false) => {
+      const b = T.block.get(t.id);
+      return (
+        <li key={t.id} className="flex items-start gap-2 px-2.5 py-2">
+          <form action={toggleAgentTodo} className="shrink-0">
+            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="done" value={String(!isDone)} />
+            <button type="submit" aria-label={isDone ? `Mark "${t.title}" not done` : `Mark "${t.title}" done`} aria-pressed={isDone} className={`flex h-10 w-10 items-center justify-center rounded-full ${isDone ? "text-emerald-400" : "text-neutral-500 hover:text-indigo-300"}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${isDone ? "border-emerald-500 bg-emerald-500 text-neutral-950" : "border-neutral-600"}`}>{isDone && <Check size={14} strokeWidth={3} />}</span>
+            </button>
+          </form>
+          <div className="min-w-0 flex-1 py-1.5">
+            <p className={`text-sm leading-snug ${isDone ? "text-neutral-500 line-through decoration-neutral-600" : "text-neutral-100"}`}>{t.title}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {!isDone && <DueChip date={t.dueDate ?? today} today={today} />}
+              {isDone && t.doneAt && <span className="text-[11px] text-neutral-600">Done {T.doneDay(t) === today ? "today" : formatDate(T.doneDay(t), { weekday: "short" })}</span>}
+              {b && <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ${isDone ? "bg-neutral-800 text-neutral-500" : "bg-amber-500/15 text-amber-200"}`}><CalendarClock size={11} />{hm(b)}</span>}
+            </div>
+          </div>
+          {!isDone && (
+            <div className="flex shrink-0 items-center">
+              {b ? (
+                <form action={unscheduleTodo}><input type="hidden" name="id" value={t.id} /><button type="submit" aria-label={`Take "${t.title}" off the calendar`} title="Take off the calendar" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-800 hover:text-amber-300"><CalendarX size={16} /></button></form>
+              ) : (
+                <form action={scheduleTodo}><input type="hidden" name="id" value={t.id} /><button type="submit" aria-label={`Put "${t.title}" on the calendar`} title="Put on the calendar (first free slot)" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-800 hover:text-indigo-300"><CalendarPlus size={16} /></button></form>
+              )}
+              {(t.dueDate ?? today) <= today && (
+                <form action={moveAgentTodo}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="day" value={tomorrow} /><button type="submit" aria-label={`Move "${t.title}" to tomorrow`} title="Move to tomorrow" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-800 hover:text-indigo-300"><ArrowRight size={16} /></button></form>
+              )}
+              <form action={deleteAgentTodo}><input type="hidden" name="id" value={t.id} /><button type="submit" aria-label={`Delete "${t.title}"`} title="Delete" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-800 hover:text-red-400"><X size={15} /></button></form>
+            </div>
+          )}
+        </li>
+      );
+    };
+    const none = T.overdue.length + T.today.length + T.tomorrow.length + T.later.length === 0;
+    body = (
+      <div className="space-y-4">
+        {sp.added === "1" && <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300" role="status">To-do added</p>}
+        {sp.added === "dup" && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">That to-do is already on your list, so it was not added twice.</p>}
+        {sp.err === "cal" && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="alert">The to-do was saved, but it could not be placed on the calendar (no free slot, or Google did not answer). Use the calendar button on its row to try again.</p>}
+        {sp.err === "time" && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="alert">The to-do was saved without a calendar time because the time was missing.</p>}
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/50 py-2.5"><p className="text-xl font-semibold text-neutral-50">{T.doneToday}<span className="text-sm font-normal text-neutral-500"> / {T.dueNow}</span></p><p className="text-[11px] text-neutral-500">done today</p></div>
+          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/50 py-2.5"><p className="text-xl font-semibold text-emerald-300">{doneWeek}</p><p className="text-[11px] text-neutral-500">done this week</p></div>
+          <div className="rounded-2xl border border-neutral-800 bg-neutral-900/50 py-2.5"><p className={`text-xl font-semibold ${T.overdue.length ? "text-red-300" : "text-neutral-50"}`}>{T.overdue.length}</p><p className="text-[11px] text-neutral-500">overdue</p></div>
+        </div>
+        {T.dueNow > 0 && <ListProgress done={T.doneToday} total={T.dueNow} label="done today" />}
+
+        <ListGroup title="Add a to-do">
+          <form action={addAgentTodo} className="grid grid-cols-2 gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/50 p-2">
+            <Input name="title" required maxLength={300} placeholder="e.g. Send the VAT summary to Mary" className="col-span-2" aria-label="To-do" />
+            <Select name="day" defaultValue="today" aria-label="Day"><option value="today">Today</option><option value="tomorrow">Tomorrow</option>{[2, 3, 4, 5, 6, 7].map((n) => { const d = addDaysISO(today, n); return <option key={d} value={d}>{formatDate(d, { weekday: "short", day: "numeric", month: "short" })}</option>; })}</Select>
+            <Select name="when" defaultValue="none" aria-label="Calendar"><option value="none">Not on calendar</option><option value="auto">First free slot</option><option value="time">At a set time</option></Select>
+            <Input name="time" type="time" defaultValue="10:00" aria-label="Start time (used with “At a set time”)" />
+            <Select name="minutes" defaultValue={String(s.todoMinutes)} aria-label="Length">{[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} min</option>)}</Select>
+            <div className="col-span-2"><PendingButton pending="Adding…" className="h-11 w-full rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-wait disabled:opacity-70">Add to-do</PendingButton></div>
+            <p className="col-span-2 text-[11px] text-neutral-600">The time and length only apply when you pick a calendar option.</p>
+          </form>
+        </ListGroup>
+
+        {none && <Card><p className="text-sm text-neutral-400">Nothing open. Add a to-do above, or ask the assistant: &ldquo;add a to-do to call the plumber tomorrow&rdquo;.</p></Card>}
+        {T.overdue.length > 0 && <ListGroup title="Overdue" count={T.overdue.length} tone="alert"><RowList>{T.overdue.map((t) => row(t))}</RowList></ListGroup>}
+        {T.today.length > 0 && <ListGroup title="Today" count={T.today.length} tone="accent"><RowList>{T.today.map((t) => row(t))}</RowList></ListGroup>}
+        {T.tomorrow.length > 0 && <ListGroup title="Tomorrow" count={T.tomorrow.length}><RowList>{T.tomorrow.map((t) => row(t))}</RowList></ListGroup>}
+        {T.later.length > 0 && <ListGroup title="Later" count={T.later.length} collapsible><RowList>{T.later.map((t) => row(t))}</RowList></ListGroup>}
+        {T.recent.length > 0 && <ListGroup title="Crossed out" count={T.recent.length} tone="good" collapsible hint="last 7 days"><RowList>{T.recent.map((t) => row(t, true))}</RowList></ListGroup>}
+        <p className="text-center text-xs text-neutral-600">Monthly and yearly to-dos live on the <Link href="/todos" className="underline">To-dos page</Link>.</p>
       </div>
     );
   }
