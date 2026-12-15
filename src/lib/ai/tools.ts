@@ -1003,7 +1003,7 @@ define(
     const rows = await db.select().from(recoveryTrackers).where(and(eq(recoveryTrackers.userId, userId), eq(recoveryTrackers.active, true)));
     const found = resolveOne(rows, "name", String(input.name));
     if ("error" in found) return found;
-    const streakDaysAtReset = streakDayCount(found.row.startDate);
+    const streakDaysAtReset = Math.max(0, streakDayCount(found.row.startDate) - 1); // clean days before today
     const today = todayISO();
     if (await exists(recoveryResets, and(eq(recoveryResets.trackerId, found.row.id), eq(recoveryResets.resetDate, today))))
       return { reset: false, duplicate: true, tracker: found.row.name, note: "Already reset today." };
